@@ -1,4 +1,4 @@
-# Handoff: 瓜相 iOS 改版，研究和原型做完、多米已拍板，下一步是寫成 SwiftUI
+# Handoff: 瓜相 iOS 改版（已完成，12/09 寫成 SwiftUI，CI 綠；現況看 .vibe/HANDOFF.md）
 
 > 產出時間：2026-12-09
 > 這是「改版研究」這條線的交接。開發主線的交接在 `.vibe/HANDOFF.md`，別的 session 在用，這份不要覆寫它，也不要拿這份去蓋它。
