@@ -6,6 +6,7 @@ import UIKit
 struct AskView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     private let report: Report
     private let embedded: Bool
     /// 報告視窗裡現在是不是停在這一格。別的格子疊在上面時，導覽列的按鈕要收起來
@@ -25,10 +26,18 @@ struct AskView: View {
     @FocusState private var typing: Bool
     /// 開通了沒。要讀鑰匙圈，打開這一頁時讀一次，不要每次重畫都讀
     @State private var ready = true
+    /// 輸入框上方的小籤。對話變了才重算，打字時不重新解析回答
+    @State private var chips = Chips()
 
     private enum Pending {
         case ask(String)
         case retry(UUID)
+    }
+
+    /// 小籤：起手題，或回答完的追問（前面有轉彎箭頭）
+    private struct Chips: Equatable {
+        var list: [String] = []
+        var follow = false
     }
 
     private static let space = "ask.scroll"
@@ -86,8 +95,8 @@ struct AskView: View {
                         consent = true
                         sheet = nil
                     }
-                case .evidence(let evidence):
-                    EvidenceSheet(evidence: evidence)
+                case .evidence(let evidence, let number):
+                    EvidenceSheet(evidence: evidence, number: number)
                 case .profile:
                     NavigationStack {
                         ProfileView()
@@ -100,6 +109,8 @@ struct AskView: View {
                 }
             }
             .onAppear(perform: reloadProfile)
+            // 送出時 busy 已經是 true，不換；回答回來、清掉、沒問成時才換
+            .onChange(of: chat.entries) { refreshChips() }
     }
 
     // MARK: 對話
@@ -113,6 +124,7 @@ struct AskView: View {
                             greeting.frame(maxWidth: .infinity, minHeight: outer.size.height)
                         } else {
                             VStack(alignment: .leading, spacing: Theme.section) {
+                                disclaimer
                                 ForEach(chat.entries) { row($0) }
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -138,6 +150,7 @@ struct AskView: View {
                 // 回答來了：還在看最新的才跟著捲，往上翻舊的不拉回來
                 .onChange(of: chat.busy) { _, busy in
                     guard !busy else { return }
+                    refreshChips()
                     if atBottom { toBottom(proxy) }
                     if active, chat.entries.last?.reply != nil {
                         AccessibilityNotification.Announcement("回答好了").post()
@@ -172,10 +185,23 @@ struct AskView: View {
                     .foregroundStyle(Theme.secondary)
             }
             .multilineTextAlignment(.center)
+            disclaimer
             if !ready { notReady }
-            suggestions(4)
         }
         .padding(.vertical, Theme.group)
+    }
+
+    /// 免責句：只在對話最上面放一次
+    private var disclaimer: some View {
+        Text("只根據你的報告回答・古書的說法沒有人驗證過")
+            .font(.caption)
+            .foregroundStyle(Theme.secondary)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, Theme.group)
+            .padding(.vertical, Theme.tight)
+            .background(Theme.fill, in: RoundedRectangle(cornerRadius: Theme.fieldRadius, style: .continuous))
+            .frame(maxWidth: .infinity)
     }
 
     private var notReady: some View {
@@ -188,78 +214,124 @@ struct AskView: View {
         .multilineTextAlignment(.center)
     }
 
-    /// 建議問題：固定清單，點了直接送出
-    private func suggestions(_ count: Int) -> some View {
-        VStack(alignment: .leading, spacing: Theme.item) {
-            ForEach(AskSuggestions.list(report: report, profile: profile).prefix(count), id: \.self) { text in
-                SuggestionButton(text: text, disabled: chat.busy) { submit(text) }
-            }
-        }
-    }
-
     /// 每一則抽成自己的畫面、內容沒變就不重算：拖視窗、鍵盤升降、打字時，舊的回答不再重新解析
     private func row(_ entry: ChatEntry) -> some View {
-        let last = entry.id == chat.entries.last?.id
-        let extra = last && entry.kind == .offtopic
-            ? Array(AskSuggestions.list(report: report, profile: profile).prefix(3)) : []
-        return ChatRow(
+        ChatRow(
             entry: entry,
             busy: chat.busy,
             hasAge: profile.currentAge() != nil,
-            extra: extra,
-            showEvidence: { found in
+            showEvidence: { found, number in
                 typing = false
-                sheet = .evidence(found)
+                sheet = .evidence(found, number)
             },
             fillBirthday: {
                 typing = false
                 sheet = .profile
             },
-            retry: { retry(entry.id) },
-            ask: { submit($0) }
+            retry: { retry(entry.id) }
         )
         .equatable()
+    }
+
+    // MARK: 小籤
+
+    /// 剛開始放起手題；回答完換成跟這題用到的依據有關的追問。追問挑不到就照舊放還沒問過的起手題
+    private func refreshChips() {
+        guard !chat.busy else { return }
+        let asked = chat.entries.map(\.q)
+        if let last = chat.entries.last(where: { $0.reply != nil }), let reply = last.reply {
+            let ids = Set(last.pack.map(\.id))
+            let keys = AskReply.citeOrder(reply.pieces(validIDs: ids)).compactMap { id in
+                last.pack.first(where: { $0.id == id })?.key
+            }
+            let follow = AskSuggestions.followUps(cited: keys, report: report, profile: profile, asked: asked)
+            if !follow.isEmpty {
+                chips = Chips(list: follow, follow: true)
+                return
+            }
+        }
+        let starters = AskSuggestions.list(report: report, profile: profile).filter { !asked.contains($0) }
+        chips = Chips(list: starters, follow: false)
+    }
+
+    @ViewBuilder
+    private var chipRow: some View {
+        if !chips.list.isEmpty {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: Theme.item) {
+                    ForEach(chips.list, id: \.self) { text in
+                        SuggestionChip(text: text, follow: chips.follow, disabled: chat.busy) { submit(text) }
+                    }
+                }
+                .padding(.horizontal, Theme.screenMargin)
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(chips.follow ? "可以接著問" : "可以這樣問")
+        }
     }
 
     // MARK: 輸入列
 
     private var inputBar: some View {
-        VStack(alignment: .leading, spacing: Theme.tight) {
-            HStack(alignment: .bottom, spacing: Theme.item) {
-                // 位置窄，提示字要短：最大字級配最窄的手機也放得下
-                TextField("想問什麼", text: $question, axis: .vertical)
-                    .lineLimit(1...5)
-                    .focused($typing)
-                    .padding(.horizontal, Theme.cardPad)
-                    .padding(.vertical, Theme.rowPadV)
-                    .background(Theme.card)
-                    .clipShape(RoundedRectangle(cornerRadius: Theme.bubbleRadius, style: .continuous))
-                    .onChange(of: question) { _, text in
-                        let clipped = Prompt.clip(text, Prompt.Limits.question)
-                        if clipped != text { question = clipped }
+        VStack(alignment: .leading, spacing: Theme.item) {
+            // 跟輸入框一起，鍵盤拉起來也還在
+            chipRow
+            VStack(alignment: .leading, spacing: Theme.tight) {
+                HStack(alignment: .bottom, spacing: Theme.item) {
+                    field
+                    Button {
+                        if chat.busy { chat.stop() } else { submit(question) }
+                    } label: {
+                        Image(systemName: chat.busy ? "stop.fill" : "arrow.up")
+                            .font(.system(size: Theme.touchIcon, weight: .semibold))
+                            .foregroundStyle(canPress ? Theme.onAccent : Theme.secondary)
+                            .frame(width: Theme.touch, height: Theme.touch)
+                            .background(canPress ? Theme.accent : Theme.separator)
+                            .clipShape(Circle())
+                            .contentShape(Circle())
                     }
-                Button {
-                    if chat.busy { chat.stop() } else { submit(question) }
-                } label: {
-                    Image(systemName: chat.busy ? "stop.fill" : "arrow.up")
-                        .font(.system(size: Theme.touchIcon, weight: .semibold))
-                        .foregroundStyle(canPress ? Theme.onAccent : Theme.secondary)
-                        .frame(width: Theme.touch, height: Theme.touch)
-                        .background(canPress ? Theme.accent : Theme.separator)
-                        .clipShape(Circle())
-                        .contentShape(Circle())
+                    .buttonStyle(PressStyle())
+                    .disabled(!canPress)
+                    .accessibilityLabel(chat.busy ? "停止" : "送出")
                 }
-                .buttonStyle(PressStyle())
-                .disabled(!canPress)
-                .accessibilityLabel(chat.busy ? "停止" : "送出")
+                if (question as NSString).length >= Prompt.Limits.question { Note("最多 300 字。") }
+                // 最大字級時輸入框裡放不下，改放下面
+                if typeSize.isAccessibilitySize, let left = Paywall.questionsLeft { Note("還能問 \(left) 題") }
             }
-            if (question as NSString).length >= Prompt.Limits.question { Note("最多 300 字。") }
-            if let left = Paywall.questionsLeft { Note("還可以問 \(left) 題") }
-            if !typing { Note("古書的說法沒有人驗證過。").frame(maxWidth: .infinity) }
+            .padding(.horizontal, Theme.screenMargin)
         }
-        .padding(.horizontal, Theme.screenMargin)
         .padding(.vertical, Theme.item)
         .background(Theme.canvas)
+    }
+
+    /// 輸入框。還能問幾題放在框的右邊，送出前就看得到
+    private var field: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Theme.item) {
+            // 位置窄，提示字要短：最大字級配最窄的手機也放得下
+            TextField("想問什麼", text: $question, axis: .vertical)
+                .lineLimit(1...5)
+                .focused($typing)
+                .onChange(of: question) { _, text in
+                    let clipped = Prompt.clip(text, Prompt.Limits.question)
+                    if clipped != text { question = clipped }
+                }
+            if let left = Paywall.questionsLeft, question.isEmpty, !typeSize.isAccessibilitySize {
+                Text("還能問 \(left) 題")
+                    .font(.caption)
+                    .foregroundStyle(Theme.secondary)
+                    .fixedSize()
+                    .allowsHitTesting(false)
+            }
+        }
+        .padding(.horizontal, Theme.cardPad)
+        .padding(.vertical, Theme.rowPadV)
+        .background(Theme.card)
+        .clipShape(RoundedRectangle(cornerRadius: Theme.bubbleRadius, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: Theme.bubbleRadius, style: .continuous)
+                .strokeBorder(Theme.separator, lineWidth: Theme.hairline)
+                .allowsHitTesting(false)
+        )
     }
 
     private var canPress: Bool {
@@ -309,22 +381,30 @@ struct AskView: View {
     private func reloadProfile() {
         profile = Storage.shared.load(Profile.self, from: .profile) ?? Profile()
         ready = AskClient.isReady
+        refreshChips()
     }
 }
 
 /// 問古書會跳出來的頁
 enum AskSheet: Identifiable {
     case consent
-    case evidence(Evidence)
+    /// 那一條依據，和它在這則回答裡是第幾個（①②）
+    case evidence(Evidence, Int)
     case profile
 
     var id: String {
         switch self {
         case .consent: return "consent"
-        case .evidence(let e): return "evidence-" + e.id
+        case .evidence(let e, _): return "evidence-" + e.id
         case .profile: return "profile"
         }
     }
+}
+
+/// Theme 還沒有的值，先放這裡（請主對話考慮搬進 Theme）
+private enum AskLook {
+    /// 上標 ①② 往上抬多少：內文字級為準，跟著字級放大
+    static let citeRaise: CGFloat = 6
 }
 
 /// 一則問答。只比資料不比閉包：資料沒變，SwiftUI 就跳過這一則的 body
@@ -332,15 +412,12 @@ private struct ChatRow: View, Equatable {
     let entry: ChatEntry
     let busy: Bool
     let hasAge: Bool
-    /// 跑題時最後一則下面放的建議問題
-    let extra: [String]
-    let showEvidence: (Evidence) -> Void
+    let showEvidence: (Evidence, Int) -> Void
     let fillBirthday: () -> Void
     let retry: () -> Void
-    let ask: (String) -> Void
 
     static func == (a: ChatRow, b: ChatRow) -> Bool {
-        a.entry == b.entry && a.busy == b.busy && a.hasAge == b.hasAge && a.extra == b.extra
+        a.entry == b.entry && a.busy == b.busy && a.hasAge == b.hasAge
     }
 
     var body: some View {
@@ -371,34 +448,45 @@ private struct ChatRow: View, Equatable {
 
     private func answer(_ reply: AskReply) -> some View {
         let ids = Set(entry.pack.map(\.id))
-        let pieces = reply.pieces(validIDs: ids)
+        // 編號檢查在 pieces(validIDs:)：不存在的編號這裡已經拿掉了
+        let pieces = AskReply.punctuationFirst(AskReply.collapsed(reply.pieces(validIDs: ids)))
+        let order = AskReply.citeOrder(pieces)
+        let cited: [Cited] = order.enumerated().compactMap { i, id in
+            entry.pack.first(where: { $0.id == id }).map { Cited(number: i + 1, evidence: $0) }
+        }
         let plain = pieces.reduce(into: "") { out, piece in
             if case .text(let text) = piece { out += text }
         }
         return VStack(alignment: .leading, spacing: Theme.group) {
-            Text(Self.attributed(AskReply.collapsed(pieces)))
+            Text(Self.attributed(pieces, order: order))
+                .foregroundStyle(Theme.ink)
                 .lineSpacing(Theme.tight)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                // 旁白把上標念成「依據一」；要看原文用下面的出處小卡
+                .accessibilityLabel(Text(Self.spoken(pieces, order: order)))
                 .contextMenu { Self.copyButton(plain) }
                 .environment(
                     \.openURL,
                     OpenURLAction { url in
-                        if let found = entry.pack.first(where: { $0.id == url.lastPathComponent }) {
-                            showEvidence(found)
+                        let id = url.lastPathComponent
+                        if let found = entry.pack.first(where: { $0.id == id }), let i = order.firstIndex(of: id) {
+                            showEvidence(found, i + 1)
                         }
                         return .handled
                     })
+            if !cited.isEmpty {
+                CardFlow(spacing: Theme.item) {
+                    ForEach(cited) { item in
+                        SourceCard(number: item.number, evidence: item.evidence) {
+                            showEvidence(item.evidence, item.number)
+                        }
+                    }
+                }
+            }
             if needsBirthday(reply) {
                 Button("去填生日", action: fillBirthday).buttonStyle(.ghost)
                 Note("流年要知道幾歲才對得上。生日只留在手機，傳出去的只有年紀。")
-            }
-            if !extra.isEmpty {
-                VStack(alignment: .leading, spacing: Theme.item) {
-                    ForEach(extra, id: \.self) { text in
-                        SuggestionButton(text: text, disabled: busy) { ask(text) }
-                    }
-                }
             }
         }
     }
@@ -432,45 +520,196 @@ private struct ChatRow: View, Equatable {
         }
     }
 
-    static func attributed(_ pieces: [AnswerPiece]) -> AttributedString {
+    /// 回答的字：依據標成句尾標點後面的上標 ①②，點了看那一條
+    static func attributed(_ pieces: [AnswerPiece], order: [String]) -> AttributedString {
+        let raise = UIFontMetrics(forTextStyle: .body).scaledValue(for: AskLook.citeRaise)
         var out = AttributedString()
-        for piece in pieces {
+        for (i, piece) in pieces.enumerated() {
             switch piece {
             case .text(let text):
                 out += AttributedString(text)
             case .cite(let id):
-                // 不斷行空格和字元連接符（U+2060），標籤不會被拆成兩行
-                var tag = AttributedString("\u{00A0}依\u{2060}據\u{00A0}\(id.dropFirst())\u{00A0}")
+                let number = (order.firstIndex(of: id) ?? 0) + 1
+                // 字元連接符（U+2060）：上標不會被拆到下一行開頭。後面接字的話空一點點（U+200A）
+                let gap = i + 1 < pieces.count ? "\u{200A}" : ""
+                var tag = AttributedString("\u{2060}" + AskReply.mark(number) + gap)
                 tag.link = URL(string: "guaxiang-cite:///\(id)")
                 tag.foregroundColor = Theme.accent
-                tag.font = .caption
+                tag.font = .caption.bold()
+                tag[AttributeScopes.SwiftUIAttributes.BaselineOffsetAttribute.self] = raise
                 out += tag
             }
         }
         return out
     }
+
+    /// 旁白念的：上標換成「（依據一）」
+    static func spoken(_ pieces: [AnswerPiece], order: [String]) -> String {
+        pieces.reduce(into: "") { out, piece in
+            switch piece {
+            case .text(let text):
+                out += text
+            case .cite(let id):
+                out += "（依據\(AskReply.spoken((order.firstIndex(of: id) ?? 0) + 1))）"
+            }
+        }
+    }
 }
 
-/// 建議問題的一顆鈕：開場和跑題時共用
-private struct SuggestionButton: View {
+/// 回答下面的一張出處小卡
+private struct Cited: Identifiable {
+    let number: Int
+    let evidence: Evidence
+    var id: String { evidence.id }
+}
+
+/// 出處小卡：第一行書名（rules.json 的 source；量出來的寫「你的量測」），第二行短短的條目。點了看原文
+private struct SourceCard: View {
+    let number: Int
+    let evidence: Evidence
+    let open: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            HStack(alignment: .firstTextBaseline, spacing: Theme.tight) {
+                Text(AskReply.mark(number))
+                    .font(.footnote.bold())
+                    .foregroundStyle(Theme.accent)
+                VStack(alignment: .leading, spacing: 0) {
+                    BookName(evidence.cardSource)
+                    Text(evidence.cardTitle)
+                        .font(.footnote)
+                        .foregroundStyle(Theme.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .multilineTextAlignment(.leading)
+            }
+            .padding(.horizontal, Theme.group)
+            .padding(.vertical, Theme.item)
+            .frame(minHeight: Theme.touch)
+            .background(Theme.card)
+            .clipShape(RoundedRectangle(cornerRadius: Theme.fieldRadius, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: Theme.fieldRadius, style: .continuous)
+                    .strokeBorder(Theme.separator, lineWidth: Theme.hairline)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: Theme.fieldRadius, style: .continuous))
+        }
+        .buttonStyle(PressStyle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("依據\(AskReply.spoken(number))，\(evidence.cardSource)，\(evidence.cardTitle)")
+        .accessibilityHint("看原文")
+        .accessibilityAddTraits(.isButton)
+    }
+}
+
+/// 出處小卡排成一行一行，放不下就換行。每張卡最寬到整行，字多就在卡裡換行（最大字級不爆版）
+private struct CardFlow: Layout {
+    var spacing: CGFloat
+
+    private struct Item {
+        let index: Int
+        let x: CGFloat
+        let size: CGSize
+    }
+
+    private struct Row {
+        var items: [Item] = []
+        var y: CGFloat = 0
+        var width: CGFloat = 0
+        var height: CGFloat = 0
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = arrange(width: proposal.width ?? .infinity, subviews: subviews)
+        let height = rows.last.map { $0.y + $0.height } ?? 0
+        let width = rows.map(\.width).max() ?? 0
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for row in arrange(width: bounds.width, subviews: subviews) {
+            for item in row.items {
+                subviews[item.index].place(
+                    at: CGPoint(x: bounds.minX + item.x, y: bounds.minY + row.y), proposal: ProposedViewSize(item.size))
+            }
+        }
+    }
+
+    private func arrange(width: CGFloat, subviews: Subviews) -> [Row] {
+        let limit: CGFloat? = width.isFinite ? width : nil
+        var rows: [Row] = []
+        var row = Row()
+        for index in subviews.indices {
+            let size = subviews[index].sizeThatFits(ProposedViewSize(width: limit, height: nil))
+            var x = row.items.isEmpty ? 0 : row.width + spacing
+            if !row.items.isEmpty, x + size.width > width {
+                rows.append(row)
+                row = Row(y: row.y + row.height + spacing)
+                x = 0
+            }
+            row.items.append(Item(index: index, x: x, size: size))
+            row.width = x + size.width
+            row.height = max(row.height, size.height)
+        }
+        if !row.items.isEmpty { rows.append(row) }
+        return rows
+    }
+}
+
+/// 輸入框上方的一顆小籤：膠囊、細框、白底，跟對話泡泡分得開。追問前面加轉彎箭頭
+private struct SuggestionChip: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let text: String
+    let follow: Bool
     let disabled: Bool
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Text(text)
-                .font(.subheadline)
-                .foregroundStyle(Color.primary)
-                .multilineTextAlignment(.leading)
-                .padding(.horizontal, Theme.cardPad)
-                .frame(minHeight: Theme.touch)
-                .background(Theme.card)
-                .clipShape(RoundedRectangle(cornerRadius: Theme.bubbleRadius, style: .continuous))
-                .contentShape(RoundedRectangle(cornerRadius: Theme.bubbleRadius, style: .continuous))
+            HStack(alignment: .firstTextBaseline, spacing: Theme.tight) {
+                if follow {
+                    Image(systemName: "arrow.turn.down.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Theme.secondary)
+                        .accessibilityHidden(true)
+                }
+                Text(text)
+                    .font(.subheadline)
+                    .foregroundStyle(disabled ? Theme.secondary : Theme.ink)
+                    .multilineTextAlignment(.leading)
+                    // 一般字級一行到底，橫著捲；最大字級改在籤裡換行，不會一顆比螢幕還寬
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                    .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
+            }
+            .padding(.horizontal, Theme.group)
+            .padding(.vertical, Theme.item)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.bubbleRadius, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: Theme.bubbleRadius, style: .continuous)
+                    .strokeBorder(Theme.separator, lineWidth: Theme.hairline)
+            )
+            .frame(minHeight: Theme.touch)
+            .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
         .disabled(disabled)
+        .modifier(ChipWidth(limit: typeSize.isAccessibilitySize))
+        .accessibilityLabel(follow ? "追問：\(text)" : text)
+    }
+}
+
+/// 最大字級時一顆小籤最寬到捲動區的五分之四，露出下一顆的頭，看得出還能往右捲
+private struct ChipWidth: ViewModifier {
+    let limit: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if limit {
+            content.containerRelativeFrame(.horizontal, count: 5, span: 4, spacing: Theme.item, alignment: .leading)
+        } else {
+            content
+        }
     }
 }
 
@@ -526,10 +765,12 @@ private struct AskConsentSheet: View {
     }
 }
 
-/// 點了「依據 3」看那一條
+/// 點了上標或出處小卡，看那一條
 private struct EvidenceSheet: View {
     @Environment(\.dismiss) private var dismiss
     let evidence: Evidence
+    /// 這則回答裡的第幾個依據（①②）
+    let number: Int
 
     var body: some View {
         NavigationStack {
@@ -550,7 +791,8 @@ private struct EvidenceSheet: View {
                     }
                 }
             }
-            .navigationTitle("依據 \(String(evidence.id.dropFirst()))")
+            // 「依據一」：跟回答裡的 ① 對得上，旁白也念得出來
+            .navigationTitle("依據\(AskReply.spoken(number))")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) { Button("關閉") { dismiss() } }

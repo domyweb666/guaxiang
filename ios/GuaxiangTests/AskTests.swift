@@ -100,6 +100,90 @@ final class AskTests: XCTestCase {
             [.text("一"), .text("。二"), .cite("E1"), .text("。\n三"), .cite("E1"), .text("四"), .cite("E2")])
     }
 
+    // MARK: 上標和出處小卡
+
+    func testCitationsMoveAfterPunctuation() {
+        let pieces: [AnswerPiece] = [
+            .text("出眾"), .cite("E2"), .text("。你的"), .cite("E3"), .cite("E4"), .text("」。\n下一段"), .cite("E3")
+        ]
+        XCTAssertEqual(
+            AskReply.punctuationFirst(pieces),
+            [.text("出眾。"), .cite("E2"), .text("你的」。"), .cite("E3"), .cite("E4"), .text("\n下一段"), .cite("E3")])
+        // 句中沒有標點的不搬
+        XCTAssertEqual(
+            AskReply.punctuationFirst([.text("一"), .cite("E1"), .text("二")]), [.text("一"), .cite("E1"), .text("二")])
+        // 寫死的句子後面接標籤（nodata）不動
+        let nodata: [AnswerPiece] = [.text("沒有講到。"), .cite("E1"), .cite("E2")]
+        XCTAssertEqual(AskReply.punctuationFirst(nodata), nodata)
+    }
+
+    /// 搬標點不改哪些編號算數：不存在的編號照樣被拿掉，不會變成上標
+    func testSuperscriptsOnlyForValidIDs() {
+        let reply = AskReply(kind: .answer, answer: "鼻子直［E2］，財運旺［E9］。臉長［E1］。")
+        let pieces = AskReply.punctuationFirst(AskReply.collapsed(reply.pieces(validIDs: ["E1", "E2"])))
+        XCTAssertEqual(AskReply.citeOrder(pieces), ["E2", "E1"])
+        XCTAssertEqual(pieces, [.text("鼻子直，"), .cite("E2"), .text("財運旺。臉長。"), .cite("E1")])
+    }
+
+    func testMarksAndSpokenNumbers() {
+        XCTAssertEqual(AskReply.mark(1), "①")
+        XCTAssertEqual(AskReply.mark(2), "②")
+        XCTAssertEqual(AskReply.mark(20), "⑳")
+        XCTAssertEqual(AskReply.mark(21), "(21)")
+        XCTAssertEqual(AskReply.spoken(1), "一")
+        XCTAssertEqual(AskReply.spoken(10), "十")
+        XCTAssertEqual(AskReply.spoken(12), "十二")
+        XCTAssertEqual(AskReply.spoken(20), "二十")
+        XCTAssertEqual(AskReply.spoken(35), "三十五")
+    }
+
+    func testCardSourceOnlyFromRules() {
+        let book = Evidence(
+            id: "E2", title: "臉形：木形人（瘦長）", text: "量測：臉長。\n古書：木形。\n出處：《神相全編》〈相法入門〉〈五行相說〉",
+            key: "wuxing")
+        XCTAssertEqual(book.bookSource, "《神相全編》〈相法入門〉〈五行相說〉")
+        XCTAssertEqual(book.cardSource, "《神相全編》〈相法入門〉〈五行相說〉")
+        XCTAssertEqual(book.cardTitle, "臉形・木形人")
+        let measured = Evidence(id: "E3", title: "臉形：沒看", text: "這次量到的資料不夠，沒有看臉形。", key: "wuxing")
+        XCTAssertNil(measured.bookSource)
+        XCTAssertEqual(measured.cardSource, "你的量測")
+        let unseen = Evidence(id: "E1", title: "這次沒看到的東西", text: "這份報告只看臉的形狀。", key: "cannot")
+        XCTAssertEqual(unseen.cardSource, "你的報告")
+        XCTAssertEqual(unseen.cardTitle, "這次沒看到的東西")
+        let palace = Evidence(
+            id: "E9", title: "十二件事（十二宮）・錢財（財帛宮）：量得到的部分相符", text: "出處：《麻衣相法》〈十二宮〉",
+            key: "gong-caibo")
+        XCTAssertEqual(palace.cardTitle, "十二件事・錢財")
+        XCTAssertEqual(palace.cardSource, "《麻衣相法》〈十二宮〉")
+    }
+
+    /// 追問只從同一份建議題清單挑，不另外編；問過的不再出現
+    func testFollowUpsComeFromSuggestionList() {
+        let got = AskSuggestions.followUps(
+            cited: ["gong-caibo", "guan-nose", "wuxing", "guan-eye", "gong-xiongdi"], host: "木", hasAge: false,
+            hasSanting: false, palaceTopics: ["gong-caibo": "錢財", "gong-xiongdi": "兄弟朋友"],
+            asked: ["古書怎麼看我的財運？"])
+        XCTAssertEqual(got, ["我的五官，哪幾項跟古書寫的相符？", "我是木形人是什麼意思？", "朋友那一項，古書怎麼說？"])
+        // 沒填生日、沒量三停：那兩題不出現
+        XCTAssertTrue(
+            AskSuggestions.followUps(
+                cited: ["liunian", "santing"], host: nil, hasAge: false, hasSanting: false, palaceTopics: [:], asked: []
+            ).isEmpty)
+        // 每一題都在某一種起手清單裡出現過
+        let pool = Set(
+            AskSuggestions.list(host: "木", hasAge: true, hasSanting: true, topics: [])
+                + AskSuggestions.list(host: nil, hasAge: false, hasSanting: false, topics: [])
+                + AskSuggestions.list(host: nil, hasAge: false, hasSanting: false, topics: ["朋友", "家人"])
+                + AskSuggestions.list(host: nil, hasAge: false, hasSanting: true, topics: [])
+                + AskSuggestions.list(host: nil, hasAge: false, hasSanting: true, topics: ["搬家出國", "整體"]))
+        let all = AskSuggestions.followUps(
+            cited: ["wuxing", "guan", "santing", "cannot", "liunian", "gong-a", "gong-b", "gong-c"], host: "木",
+            hasAge: true, hasSanting: true, palaceTopics: ["gong-a": "兄弟朋友", "gong-b": "出外搬家", "gong-c": "整體運勢"],
+            asked: [], limit: 20)
+        XCTAssertEqual(all.count, 9)
+        for question in all { XCTAssertTrue(pool.contains(question), question) }
+    }
+
     func testEvidencePutsPlainTextFirst() {
         let e = Evidence(
             id: "E1", title: "", text: "位置：鼻子。\n古書：截筒懸膽。（白話：鼻子又直又高。）\n出處：《麻衣相法》", key: "")
