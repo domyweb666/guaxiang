@@ -456,47 +456,6 @@ struct PageTitle: View {
     }
 }
 
-/// 一列：左邊名稱、右邊狀態、最右邊箭頭。整列都能點
-struct ReportRow: View {
-    let title: String
-    var value: String?
-    var locked = false
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    var body: some View {
-        HStack(spacing: Theme.group) {
-            // 輔助字級時名稱和狀態左右擺會各擠成兩行，改成上下排（模擬器 2026-11-26 最大字級）
-            if typeSize.isAccessibilitySize, let value {
-                VStack(alignment: .leading, spacing: Theme.tight / 2) {
-                    Text(title).font(.body).foregroundStyle(Theme.ink)
-                    Text(value).font(.subheadline).foregroundStyle(Theme.secondary)
-                }
-                .fixedSize(horizontal: false, vertical: true)
-            } else {
-                Text(title).font(.body).foregroundStyle(Theme.ink)
-            }
-            if locked {
-                Text("完整版")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Theme.bad)
-                    .padding(.horizontal, Theme.item)
-                    .padding(.vertical, Theme.tight / 2)
-                    .background(Theme.badSoft)
-                    .clipShape(Capsule())
-            }
-            Spacer(minLength: Theme.item)
-            if let value, !typeSize.isAccessibilitySize {
-                Text(value).font(.subheadline).foregroundStyle(Theme.secondary).multilineTextAlignment(.trailing)
-            }
-            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.tertiary)
-        }
-        .padding(.horizontal, Theme.cardPad)
-        .padding(.vertical, Theme.rowPadV)
-        .frame(minHeight: Theme.rowHeight)
-        .contentShape(Rectangle())
-    }
-}
-
 struct RowDivider: View {
     var body: some View {
         Rectangle().fill(Theme.separator).frame(height: Theme.hairline).padding(.leading, Theme.cardPad)

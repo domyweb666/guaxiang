@@ -520,29 +520,3 @@ struct Seal: View {
     private static let ringOpacity: Double = 0.55
 }
 
-/// 臉形的大字：印章、哪一形、好處。首頁「你的相書」卡在用
-struct ShapeHead: View {
-    let report: Report
-
-    var body: some View {
-        HStack(spacing: Theme.cardPad) {
-            Text(report.wuxing?.host ?? "？")
-                .font(Theme.mark)
-                .foregroundStyle(Theme.accent)
-                .frame(width: Theme.markSize, height: Theme.markSize)
-                .background(Theme.accentSoft)
-                .clipShape(RoundedRectangle(cornerRadius: Theme.innerRadius, style: .continuous))
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: Theme.tight) {
-                Text(report.shapeName).font(.subheadline).foregroundStyle(Theme.secondary)
-                Text(report.shapeGood)
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(Theme.accent)
-            }
-            .multilineTextAlignment(.leading)
-            Spacer(minLength: 0)
-        }
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-    }
-}
