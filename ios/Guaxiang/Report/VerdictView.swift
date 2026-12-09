@@ -52,32 +52,51 @@ struct VerdictTag: View {
     }
 }
 
-/// 刻度尺
+/// 刻度尺（改版 2026-12-09 多米拍板，設計稿「刻度尺放大版」）：
+/// 分界線上方寫「古書」兩字（朱），古書寫的那一段是淡朱，分界線是朱色短豎線，「你」是墨色點。
+/// 每一條對上沒有，句子裡已經講了（11/28 文案），尺旁邊不再寫相符、不同。
+/// 這一條沒看、但這次量得到的（例如勾了紋眉，兩眉中間那條），尺照畫、不放「你」的點（學 Oura 資料不夠時的樣子）。
 struct RulerView: View {
     let ruler: Ruler
     let status: Status
 
     var body: some View {
-        VStack(spacing: Theme.tight) {
+        VStack(alignment: .leading, spacing: Theme.tight / 2) {
+            // 「古書」在尺的上面、兩端的字在尺的下面，字放到最大也不會疊在一起
+            TickLabel(edge: ruler.edge) {
+                Text("古書")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(Theme.accent)
+                    .lineLimit(1)
+            }
             bar
             HStack(alignment: .firstTextBaseline) {
-                Note(ruler.left)
+                endWord(ruler.left)
                 Spacer(minLength: Theme.item)
-                Note(ruler.right).multilineTextAlignment(.trailing)
+                endWord(ruler.right).multilineTextAlignment(.trailing)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, Theme.tight)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("刻度尺，從\(ruler.left)到\(ruler.right)")
+        .accessibilityLabel("刻度尺，從\(ruler.left)到\(ruler.right)，古書寫的樣子在\(ruler.bandOnRight ? ruler.right : ruler.left)那一邊")
         .accessibilityValue(spoken)
+    }
+
+    /// 尺兩端的字
+    private func endWord(_ text: String) -> some View {
+        Text(text)
+            .font(.caption)
+            .foregroundStyle(Theme.secondary)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private var spoken: String {
         switch status {
-        case .pass: return "你的位置在古書寫的那一段裡面，相符"
-        case .fail: return "你的位置在古書寫的那一段外面，不同"
+        case .pass: return "你的位置在古書寫的那一段裡面"
+        case .fail: return "你的位置在古書寫的那一段外面"
         case .edge: return "你的位置介於中間"
-        case .unjudged: return "這次沒看"
+        case .unjudged: return "這一條這次沒看，尺上沒有標你的位置"
         }
     }
 
@@ -86,29 +105,26 @@ struct RulerView: View {
             .frame(height: Theme.rulerDot)
     }
 
-    /// 圓點。在交界上的改空心，裡面看得到分界線和淡色那一段
+    /// 「你」。在交界上的改空心墨色圈，裡面看得到分界線和交界那一小段。
+    /// 實心的外面一圈用卡片底色：淺色是白圈；深色時墨是淺色，外圈是深色卡片底，壓在淡朱那一段上一樣分得開
     @ViewBuilder private var marker: some View {
         if status == .edge {
-            Circle().strokeBorder(Theme.accent, lineWidth: Theme.rulerRing)
+            Circle().strokeBorder(Theme.ink, lineWidth: Theme.rulerRing)
         } else {
             Circle()
-                .fill(Theme.accent)
+                .fill(Theme.ink)
                 .padding(Theme.rulerRing)
                 .background(Circle().fill(Theme.card))
         }
     }
 
-    /// 圓點的中心能走的範圍兩邊各縮半顆。分界線跟圓點用同一個換算，圓點在哪一邊不會看錯
     private func bar(width: CGFloat) -> some View {
-        let half = Theme.rulerDot / 2
-        let room = max(0, width - Theme.rulerDot)
-        let edge = half + CGFloat(ruler.edge) * room
-        let dot = half + CGFloat(ruler.position) * room
+        let edge = Self.x(ruler.edge, in: width)
         let start = ruler.bandOnRight ? edge : 0
         let end = ruler.bandOnRight ? width : edge
         // 交界那一小段：先用底色蓋掉，再鋪一層淡的
-        let low = half + CGFloat(ruler.buffer.lowerBound) * room
-        let high = half + CGFloat(ruler.buffer.upperBound) * room
+        let low = Self.x(ruler.buffer.lowerBound, in: width)
+        let high = Self.x(ruler.buffer.upperBound, in: width)
         return ZStack(alignment: .leading) {
             ZStack(alignment: .leading) {
                 Theme.fill
@@ -121,11 +137,75 @@ struct RulerView: View {
                 .fill(Theme.accent)
                 .frame(width: Theme.markWidth, height: Theme.rulerTick)
                 .offset(x: edge - Theme.markWidth / 2)
-            marker
-                .frame(width: Theme.rulerDot, height: Theme.rulerDot)
-                .offset(x: dot - half)
+            // 這次沒看的不放點
+            if status != .unjudged {
+                marker
+                    .frame(width: Theme.rulerDot, height: Theme.rulerDot)
+                    .offset(x: Self.x(ruler.position, in: width) - Theme.rulerDot / 2)
+            }
         }
         .frame(width: width, height: Theme.rulerDot, alignment: .leading)
+    }
+
+    /// 尺上 0～1 的位置換成點數。圓點的中心能走的範圍兩邊各縮半顆。
+    /// 分界線、「古書」兩字、圓點都用這一個換算，圓點在哪一邊不會看錯
+    static func x(_ t: Double, in width: CGFloat) -> CGFloat {
+        Theme.rulerDot / 2 + CGFloat(t) * max(0, width - Theme.rulerDot)
+    }
+}
+
+/// 「古書」兩字：左緣對齊分界線；分界線太靠右、字放大後放不下時往左挪，不超出尺
+private struct TickLabel: Layout {
+    /// 分界線在尺上的位置（0～1）
+    let edge: Double
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let size = subviews.first?.sizeThatFits(.unspecified) ?? .zero
+        return CGSize(width: proposal.width ?? size.width, height: size.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let label = subviews.first else { return }
+        let size = label.sizeThatFits(.unspecified)
+        let tick = RulerView.x(edge, in: bounds.width) - Theme.markWidth / 2
+        let x = max(0, min(tick, bounds.width - size.width))
+        label.place(at: CGPoint(x: bounds.minX + x, y: bounds.minY), proposal: ProposedViewSize(size))
+    }
+}
+
+/// 刻度尺的圖例：有尺的那一區最上面放一次。淡朱那一段＝古書寫的樣子，墨色點＝你
+struct RulerLegend: View {
+    @ScaledMetric(relativeTo: .footnote) private var swatch: CGFloat = RulerLegend.swatchWidth
+    @ScaledMetric(relativeTo: .footnote) private var dot: CGFloat = Theme.markDot
+
+    /// 圖例裡淡朱那一小段的長度（設計稿 28）。Theme 沒有對應的名字，先放這裡
+    private static let swatchWidth: CGFloat = 28
+
+    var body: some View {
+        // 字放大、一排放不下時改成上下兩排
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Theme.cardPad) { book; you }
+            VStack(alignment: .leading, spacing: Theme.tight) { book; you }
+        }
+        .font(.footnote)
+        .foregroundStyle(Theme.secondary)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("刻度尺怎麼看：尺上標「古書」的那一段是古書寫的樣子，圓點是你的位置")
+    }
+
+    private var book: some View {
+        HStack(spacing: Theme.item) {
+            Capsule().fill(Theme.rulerBand).frame(width: swatch, height: Theme.rulerTrack)
+            Text("古書寫的樣子")
+        }
+    }
+
+    private var you: some View {
+        HStack(spacing: Theme.item) {
+            Circle().fill(Theme.ink).frame(width: dot, height: dot)
+            Text("你")
+        }
     }
 }
 

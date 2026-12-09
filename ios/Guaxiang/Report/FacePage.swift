@@ -2,7 +2,9 @@ import SwiftUI
 
 /// 「面相」：標題下一排分段鈕，運勢、五官、三段一次看一區，點了照片跟著亮那一區
 /// （QC-0009；多米 2026-11-26 選設計 A，參考他截圖的「腿｜推｜拉」）。
-/// 先講好處，再講你的長相；怎麼看的、怎麼算的不寫。原文在標題旁的小圓鈕，一張卡只有一顆。
+/// 先講好處，再講你的長相；怎麼看的、怎麼算的不寫。原文在小圓鈕，一張卡只有一顆。
+/// 改版 2026-12-09：分段鈕下面不再放大標（導覽列、分段鈕、大標重複三層），
+/// 每一區直接從「這一區看什麼、這次量了幾樣」那一句開始；好處改墨色宋體，朱只留給古書。
 struct FacePage: View {
     @EnvironmentObject private var model: AppModel
     let report: Report
@@ -40,29 +42,29 @@ struct FacePage: View {
         .background(Theme.canvas.ignoresSafeArea())
     }
 
-    /// 區塊標題，旁邊一顆小圓鈕
-    private func title(_ text: String, _ note: @escaping () -> BookNote?) -> some View {
-        HStack(spacing: Theme.tight) {
-            Text(text).font(.title2.bold()).accessibilityAddTraits(.isHeader)
-            InfoButton(subject: text, note: note)
+    /// 每一區最上面那一句：這一區看什麼、這次量了幾樣。
+    /// 這一區的古書原文那顆小圓鈕沒有別的地方放時（note 不是 nil），就跟在這一句後面
+    private func intro(_ text: String, subject: String, note: (() -> BookNote?)?) -> some View {
+        HStack(alignment: .top, spacing: Theme.tight) {
+            Text(text)
+                .font(.footnote)
+                .foregroundStyle(Theme.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if let note { InfoButton(subject: subject, note: note) }
             Spacer(minLength: 0)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Theme.tight)
+        // 不要緊貼分段鈕（範例報告那一行已經留了）
+        .padding(.top, model.isSample ? 0 : Theme.item)
     }
 
+    /// 好處：墨色宋體（結論）。朱只留給古書那一段和印章
     private func good(_ text: String) -> some View {
         Text(text)
-            .font(.title3.weight(.bold))
-            .foregroundStyle(Theme.accent)
+            .font(Theme.conclusion)
+            .foregroundStyle(Theme.ink)
             .fixedSize(horizontal: false, vertical: true)
-    }
-
-    /// 每一區最上面那一句：這一區看什麼、這次量了幾樣
-    private func intro(_ text: String) -> some View {
-        Text(text)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, Theme.tight)
     }
 
     @ViewBuilder private func shaky(_ unstable: Bool) -> some View {
@@ -73,8 +75,7 @@ struct FacePage: View {
 
     private var fortunes: some View {
         Group {
-            title(ReportSection.palaces.title) { report.fortunesNote }
-            intro(report.fortunesIntro)
+            intro(report.fortunesIntro, subject: ReportSection.palaces.title, note: { report.fortunesNote })
             Card {
                 ForEach(Array(report.fortunes.enumerated()), id: \.element.id) { i, x in
                     CardBlock(divider: i > 0) {
@@ -96,16 +97,35 @@ struct FacePage: View {
 
     private var officials: some View {
         Group {
-            title(ReportSection.officials.title) { report.officialsNote }
-            intro(report.officialsIntro)
+            // 有好處時，五官原文的小圓鈕跟在好處後面；沒有好處就跟在最上面那一句後面，不弄丟
+            intro(report.officialsIntro, subject: ReportSection.officials.title, note: officialsNoteOnIntro)
             if let names = report.goodOfficials {
                 VStack(alignment: .leading, spacing: Theme.tight) {
-                    good(report.rules.wuxing.guanGood)
+                    HStack(alignment: .top, spacing: Theme.tight) {
+                        good(report.rules.wuxing.guanGood).accessibilityAddTraits(.isHeader)
+                        InfoButton(subject: ReportSection.officials.title) { report.officialsNote }
+                        Spacer(minLength: 0)
+                    }
                     Text("你的\(names)，長成古書寫的樣子。").fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.horizontal, Theme.tight)
             }
+            // 圖例放一次，在第一張卡上面
+            if hasRuler { RulerLegend().padding(.horizontal, Theme.tight) }
             ForEach(report.shownOfficials) { x in officialCard(x) }
+        }
+    }
+
+    /// 沒有好處那一行時，五官原文的小圓鈕放在最上面那一句後面
+    private var officialsNoteOnIntro: (() -> BookNote?)? {
+        guard report.goodOfficials == nil else { return nil }
+        return { report.officialsNote }
+    }
+
+    /// 這一區有沒有任何一條畫了尺
+    private var hasRuler: Bool {
+        report.shownOfficials.contains { official in
+            official.rows.contains { row in report.ruler(row.condition) != nil }
         }
     }
 
@@ -130,6 +150,7 @@ struct FacePage: View {
                 if let verdict = x.verdictLine(report.rules.wuxing.guanGood) {
                     Text(verdict)
                         .font(.body.weight(.semibold))
+                        .foregroundStyle(Theme.ink)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.top, Theme.tight)
                 }
@@ -138,8 +159,9 @@ struct FacePage: View {
     }
 
     private func rowLine(_ row: ConditionRow) -> some View {
-        // 勾了「動過」而沒看的那一條，量得到也不畫
-        let ruler = row.status == .unjudged ? nil : report.ruler(row.condition)
+        // 這次量得到的條件都畫尺。勾了「動過」而沒看的那一條，尺照畫、不放「你」的點（RulerView 看 status）；
+        // 量不到的沒有數字，Ruler 是 nil，不畫
+        let ruler = report.ruler(row.condition)
         return VStack(alignment: .leading, spacing: Theme.tight / 2) {
             Text(row.front).fixedSize(horizontal: false, vertical: true)
             if let ruler { RulerView(ruler: ruler, status: row.status) }
@@ -166,8 +188,7 @@ struct FacePage: View {
 
     private var santing: some View {
         Group {
-            title(ReportSection.santing.title) { report.santingNote }
-            intro(report.santingIntro)
+            intro(report.santingIntro, subject: ReportSection.santing.title, note: { report.santingNote })
             Card {
                 CardBlock(divider: false) {
                     if let head = report.santingGood { good(head) }
@@ -180,13 +201,14 @@ struct FacePage: View {
         }
     }
 
+    /// 三段各自的長短是你的長相，不是古書寫的樣子：最長那段用墨色，其他用淡灰，不用朱
     private func segmentLine(_ s: SantingSegment, longest: Bool) -> some View {
         VStack(alignment: .leading, spacing: Theme.tight) {
             Text("\(s.k)・\(s.lifeWord)").font(.subheadline.weight(longest ? .semibold : .regular))
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
                     Capsule().fill(Theme.fill)
-                    Capsule().fill(longest ? Theme.accent : Theme.rulerBand)
+                    Capsule().fill(longest ? Theme.ink : Theme.tertiary)
                         .frame(width: geo.size.width * CGFloat(min(1, s.v / 1.4)))
                 }
             }
