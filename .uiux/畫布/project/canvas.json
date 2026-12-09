@@ -1,0 +1,57 @@
+{
+  "v": 3,
+  "createdOnFiles": {"v": 1, "at": "2026-11-28T07:00:00Z"},
+  "title": "瓜相 iOS 改版原型",
+  "launch": {"view": "canvas", "page": "compare"},
+  "pages": [
+    {"id": "compare", "name": "改版前後"},
+    {"id": "system", "name": "設計規則與參考"}
+  ],
+  "boards": {
+    "BeforeOverview.dc.html": {"x": 0, "y": 0, "w": 402, "h": 874, "title": "改版前・總覽（半高）", "page": "compare", "radius": 44},
+    "Main.dc.html": {"x": 482, "y": 0, "w": 402, "h": 874, "title": "改版 A・總覽（半高）", "page": "compare", "radius": 44},
+    "BeforeOverviewFull.dc.html": {"x": 1044, "y": 0, "w": 402, "h": 874, "title": "改版前・總覽（整頁）", "page": "compare", "radius": 44},
+    "OverviewBook.dc.html": {"x": 1526, "y": 0, "w": 402, "h": 874, "title": "改版 B・你的相書目錄（整頁）", "page": "compare", "radius": 44},
+    "BeforeFace.dc.html": {"x": 0, "y": 1294, "w": 402, "h": 874, "title": "改版前・面相 五官", "page": "compare", "radius": 44},
+    "FaceAfter.dc.html": {"x": 482, "y": 1294, "w": 402, "h": 874, "title": "改版・面相 五官", "page": "compare", "radius": 44},
+    "BeforeFaceScrolled.dc.html": {"x": 1044, "y": 1294, "w": 402, "h": 874, "title": "改版前・五官往下", "page": "compare", "radius": 44},
+    "FaceAfterScrolled.dc.html": {"x": 1526, "y": 1294, "w": 402, "h": 874, "title": "改版・五官往下", "page": "compare", "radius": 44},
+    "BeforeHome.dc.html": {"x": 0, "y": 2588, "w": 402, "h": 874, "title": "改版前・首頁（掃過，照 11/27 程式重畫）", "page": "compare", "radius": 44},
+    "HomeAfter.dc.html": {"x": 482, "y": 2588, "w": 402, "h": 874, "title": "改版・首頁（掃過）", "page": "compare", "radius": 44},
+    "BeforeHomeFirst.dc.html": {"x": 1044, "y": 2588, "w": 402, "h": 874, "title": "改版前・首頁（第一次）", "page": "compare", "radius": 44},
+    "HomeFirstAfter.dc.html": {"x": 1526, "y": 2588, "w": 402, "h": 874, "title": "改版・首頁（第一次）", "page": "compare", "radius": 44},
+    "BeforeAsk.dc.html": {"x": 0, "y": 3882, "w": 402, "h": 874, "title": "改版前・問古書", "page": "compare", "radius": 44},
+    "AskAfter.dc.html": {"x": 482, "y": 3882, "w": 402, "h": 874, "title": "改版・問古書", "page": "compare", "radius": 44},
+    "System.dc.html": {"x": 0, "y": 0, "w": 1280, "h": 1500, "title": "改版的設計規則", "page": "system"},
+    "Refs.dc.html": {"x": 1360, "y": 0, "w": 1280, "h": 1980, "title": "Mobbin 參考案例", "page": "system"}
+  },
+  "order": [
+    "Main.dc.html",
+    "BeforeOverview.dc.html",
+    "BeforeOverviewFull.dc.html",
+    "OverviewBook.dc.html",
+    "BeforeFace.dc.html",
+    "FaceAfter.dc.html",
+    "BeforeFaceScrolled.dc.html",
+    "FaceAfterScrolled.dc.html",
+    "BeforeHome.dc.html",
+    "HomeAfter.dc.html",
+    "BeforeHomeFirst.dc.html",
+    "HomeFirstAfter.dc.html",
+    "BeforeAsk.dc.html",
+    "AskAfter.dc.html",
+    "System.dc.html",
+    "Refs.dc.html"
+  ],
+  "notes": {
+    "t1": {"x": 0, "y": -300, "text": "1　報告總覽", "kind": "title1", "maxW": 2528, "page": "compare"},
+    "t2": {"x": 0, "y": 994, "text": "2　面相・五官", "kind": "title1", "maxW": 2528, "page": "compare"},
+    "t3": {"x": 0, "y": 2288, "text": "3　首頁", "kind": "title1", "maxW": 2528, "page": "compare"},
+    "t4": {"x": 0, "y": 3582, "text": "4　問古書", "kind": "title1", "maxW": 2528, "page": "compare"},
+    "s1": {"x": 2088, "y": 0, "w": 440, "size": "m", "fill": "orange", "page": "compare", "text": "總覽改了什麼\n\n1. 半高也看得到結論。原本半高只露出臉形卡和一條好處，其他被分頁列蓋住。改版把臉形卡壓扁、好處改成一行一條，半高看得到臉形加三條。\n\n2. 分頁從四個減成三個。設定不是這份報告的事，回首頁右上角就有。\n\n3. 範例報告上半部改成古書插圖風的線描臉，標出錢財、整體運勢、兄弟朋友在臉上的位置，三段分界寫上停、中停、下停。真的報告照舊放照片。\n\n4. B 版：整頁時把總覽排成『你的相書』目錄，結論用宋體。一到四用大號墨色字當視線落點（學 The Atlantic 的大頁碼）；點過的那一列上淡朱底，看得出臉上現在亮的是哪條（學 Fable）。左上多一顆返回鈕，不用先拉下視窗才回得了首頁。\n\n5. 結論改用墨色宋體，朱紅只留給印章、按鈕和選中的分頁。"},
+    "s2": {"x": 2088, "y": 1294, "w": 440, "size": "m", "fill": "orange", "page": "compare", "text": "面相・五官改了什麼\n\n1. 標題只留一層。分段鈕已經寫『五官』，下面不再放一次大標，ⓘ 移到結論那行。\n\n2. 尺的圖例放最上面一次：朱色那段是古書寫的樣子，黑點是你。原本畫面上沒有任何地方說明哪段是古書。\n\n3. 你的位置改用墨色，跟朱色那段深淺差很多，色弱也分得出來。\n\n4. 字照 11/28 的新文案：最上面一句講這一區看什麼、量了幾樣；每張卡先寫古書說這一官管什麼，每一條寫古書要的樣子、你的長相、這一條算不算，最下面寫十年的地位和名聲這一官算不算。句子已經講了對上沒有，原本每條右邊的『相符』小字拿掉。\n\n5. 卡片變長，第一屏看得到眉毛整張和眼睛上半；往下那張捲到底。耳朵不在這一區，放在『這次沒看的』，跟現在的 app 一樣。\n\n（改版前兩張是 11/26 的截圖，字還是舊的。）"},
+    "s3": {"x": 2088, "y": 2588, "w": 440, "size": "m", "fill": "orange", "page": "compare", "text": "首頁改了什麼\n\n1. 今日一句做成朱絲欄書籤：雙線朱框是古書手抄本的格線，一眼認得出是瓜相。原文下面寫書名，句子照 11/28 的新文案。\n\n2. 今日一句底下加『看報告的這一區 ›』。原本整張卡能點，但看不出來。\n\n3. 『瓜相』改宋體，旁邊放日期，拿掉『你的報告在這裡』那句。\n\n4. 問古書從一列改成卡片，放兩題起手問題，點了就問。\n\n5. 第一次打開：示意圖換成一份縮小的報告樣子，裡面放線描臉，拉線標出錢財、兄弟朋友在臉上哪裡（學 Lovi），兄弟朋友那句附原文和書名。三個承諾原本被底下按鈕蓋掉半行，改成一行三格。\n\n6. 掃過的首頁，問古書被底下『再掃一次』那一區蓋住，改版前和這張都一樣。可以把『再掃一次』移進『你的相書』卡底部，拿掉底部固定的那一區。"},
+    "s4": {"x": 1044, "y": 3882, "w": 440, "size": "m", "fill": "orange", "page": "compare", "text": "問古書改了什麼\n\n1. 句子裡的『依據 1』小紅字改成上標 ①②，放在句尾標點後面，讀的時候不會被打斷。答案下面列出處小卡，第一行寫書名，量出來的寫『你的量測』，點了看原文。\n\n2. 建議問題從整排泡泡改成輸入框上方的橫向小籤。原本長得像自己說過的話。回答完，小籤換成跟這題有關的追問（學 Perplexity）。\n\n3. 免責句只在對話最上面放一次，輸入框下面不再每次都寫。\n\n4. 還能問幾題放在輸入框右邊，送出前就看得到。\n\n5. 財運那題的回答照 11/28 的新文案：先講古書說什麼，再講你的長相、這句算不算。\n\n（改版前這張是 11/25 的截圖，那時分頁列還是舊的；對話的樣子跟現在一樣。）"}
+  },
+  "designSystems": []
+}

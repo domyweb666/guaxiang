@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>改版的設計規則</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Serif+TC:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#B33A2B}a:hover{color:#8E2C20}
+</style>
+</helmet>
+<div style="position: relative; width: 1280px; height: 1500px; overflow: hidden; box-sizing: border-box; padding: 64px; background: #F7F4EC; font-family: 'Noto Sans TC', 'PingFang TC', system-ui, sans-serif; color: #231F1B;">
+
+  <h1 style="margin: 0; font-family: 'Noto Serif TC', 'Songti TC', serif; font-weight: 900; font-size: 40px; line-height: 52px; color: #231F1B;">改版的設計規則</h1>
+  <p style="margin: 8px 0 0; font-size: 16px; line-height: 24px; color: #6B655D;">朱印古書照舊，只調整顏色分工、字的角色和幾個元件。數值都從 Theme.swift 來，新加的標『新』。</p>
+
+  <div style="display: flex; align-items: flex-start; gap: 32px; margin-top: 36px;">
+
+    <div style="width: 520px; flex: none; display: flex; flex-direction: column; gap: 32px;">
+
+      <section>
+        <h2 style="margin: 0 0 12px; font-family: 'Noto Serif TC', 'Songti TC', serif; font-weight: 700; font-size: 20px; line-height: 28px; color: #231F1B;">一、顏色分工</h2>
+        <div style="border-radius: 22px; background: #FFFFFF; padding: 6px 22px;">
+
+          <div style="display: flex; align-items: center; gap: 14px; padding: 11px 0; border-bottom: 1px solid #ECE7DD;">
+            <div aria-hidden="true" style="width: 40px; height: 40px; flex: none; border-radius: 10px; background: #F7F4EC; box-shadow: inset 0 0 0 1px rgba(35,31,27,0.10);"></div>
+            <div style="flex: 1; min-width: 0;">
+              <div style="display: flex; align-items: center; gap: 8px; height: 20px;">
+                <span style="font-size: 15px; font-weight: 600; line-height: 20px;">紙</span>
+                <span style="font-size: 13px; line-height: 20px; color: #6B655D;">#F7F4EC</span>
+              </div>
+              <div style="margin-top: 2px; font-size: 13px; line-height: 18px; color: #6B655D;">頁面底色（照舊）</div>
+            </div>
+          </div>
+
+          <div style="display: flex; align-items: center; gap: 14px; padding: 11px 0; border-bottom: 1px solid #ECE7DD;">
+            <div aria-hidden="true" style="width: 40px; height: 40px; flex: none; border-radius: 10px; background: #FFFFFF; box-shadow: inset 0 0 0 1px rgba(35,31,27,0.10);"></div>
+            <div style="flex: 1; min-width: 0;">
+              <div style="display: flex; align-items: center; gap: 8px; height: 20px;">
+                <span style="font-size: 15px; font-weight: 600; line-height: 20px;">卡</span>
+                <span style="font-size: 13px; line-height: 20px; color: #6B655D;">#FFFFFF</span>
+              </div>
+              <div style="margin-top: 2px; font-size: 13px; line-height: 18px; color: #6B655D;">卡片（照舊）</div>
+            </div>
+          </div>
+
+          <div style="display: flex; align-items: center; gap: 14px; padding: 11px 0; border-bottom: 1px solid #ECE7DD;">
+            <div aria-hidden="true" style="width: 40px; height: 40px; flex: none; border-radius: 10px; background: #231F1B;"></div>
+            <div style="flex: 1; min-width: 0;">
+              <div style="display: flex; align-items: center; gap: 8px; height: 20px;">
+                <span style="font-size: 15px; font-weight: 600; line-height: 20px;">墨</span>
+                <span style="display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: 5px; background: #231F1B; color: #FFFFFF; font-size: 11px; font-weight: 600; line-height: 1;">新</span>
+                <span style="font-size: 13px; line-height: 20px; color: #6B655D;">#231F1B</span>
+              </div>
+              <div style="margin-top: 2px; font-size: 13px; line-height: 18px; color: #6B655D;">結論、刻度尺上的「你」。原本用系統黑</div>
+            </div>
+          </div>
+
+          <div style="display: flex; align-items: center; gap: 14px; padding: 11px 0; border-bottom: 1px solid #ECE7DD;">
+            <div aria-hidden="true" style="width: 40px; height: 40px; flex: none; border-radius: 10px; background: #6B655D;"></div>
+            <div style="flex: 1; min-width: 0;">
+              <div style="display: flex; align-items: center; gap: 8px; height: 20px;">
+                <span style="font-size: 15px; font-weight: 600; line-height: 20px;">次要字</span>
+                <span style="display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: 5px; background: #231F1B; color: #FFFFFF; font-size: 11px; font-weight: 600; line-height: 1;">新</span>
+                <span style="font-size: 13px; line-height: 20px; color: #6B655D;">#6B655D</span>
+                <span style="font-size: 12px; line-height: 20px; color: #A8A29A;">原 #66666D</span>
+              </div>
+              <div style="margin-top: 2px; font-size: 13px; line-height: 18px; color: #6B655D;">說明和小字，偏暖一點</div>
+            </div>
+          </div>
+
+          <div style="display: flex; align-items: center; gap: 14px; padding: 11px 0; border-bottom: 1px solid #ECE7DD;">
+            <div aria-hidden="true" style="width: 40px; height: 40px; flex: none; border-radius: 10px; background: #B33A2B;"></div>
+            <div style="flex: 1; min-width: 0;">
+              <div style="display: flex; align-items: center; gap: 8px; height: 20px;">
+                <span style="font-size: 15px; font-weight: 600; line-height: 20px;">朱</span>
+                <span style="font-size: 13px; line-height: 20px; color: #6B655D;">#B33A2B</span>
+              </div>
+              <div style="margin-top: 2px; font-size: 13px; line-height: 18px; color: #6B655D;">只給古書和主要動作：印章、古書那一段、相符、主要按鈕、選中的分頁</div>
+            </div>
+          </div>
+
+          <div style="display: flex; align-items: center; gap: 14px; padding: 11px 0; border-bottom: 1px solid #ECE7DD;">
+            <div aria-hidden="true" style="width: 40px; height: 40px; flex: none; border-radius: 10px; background: #E9B8AE;"></div>
+            <div style="flex: 1; min-width: 0;">
+              <div style="display: flex; align-items: center; gap: 8px; height: 20px;">
+                <span style="font-size: 15px; font-weight: 600; line-height: 20px;">朱淡</span>
+                <span style="font-size: 13px; line-height: 20px; color: #6B655D;">#E9B8AE</span>
+              </div>
+              <div style="margin-top: 2px; font-size: 13px; line-height: 18px; color: #6B655D;">刻度尺上古書寫的那一段（照舊）</div>
+            </div>
+          </div>
+
+          <div style="display: flex; align-items: center; gap: 14px; padding: 11px 0; border-bottom: 1px solid #ECE7DD;">
+            <div aria-hidden="true" style="width: 40px; height: 40px; flex: none; border-radius: 10px; background: linear-gradient(90deg, #7A4B00 50%, #F6EBD5 50%); box-shadow: inset 0 0 0 1px rgba(35,31,27,0.10);"></div>
+            <div style="flex: 1; min-width: 0;">
+              <div style="display: flex; align-items: center; gap: 8px; height: 20px;">
+                <span style="font-size: 15px; font-weight: 600; line-height: 20px;">琥珀</span>
+                <span style="font-size: 13px; line-height: 20px; color: #6B655D;">#7A4B00 配 #F6EBD5</span>
+              </div>
+              <div style="margin-top: 2px; font-size: 13px; line-height: 18px; color: #6B655D;">範例、不穩、實驗（照舊）</div>
+            </div>
+          </div>
+
+          <div style="display: flex; align-items: center; gap: 14px; padding: 11px 0;">
+            <div aria-hidden="true" style="width: 40px; height: 40px; flex: none; border-radius: 10px; background: #FF3B30;"></div>
+            <div style="flex: 1; min-width: 0;">
+              <div style="display: flex; align-items: center; gap: 8px; height: 20px;">
+                <span style="font-size: 15px; font-weight: 600; line-height: 20px;">刪除用系統紅</span>
+                <span style="display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: 5px; background: #231F1B; color: #FFFFFF; font-size: 11px; font-weight: 600; line-height: 1;">新</span>
+                <span style="font-size: 13px; line-height: 20px; color: #6B655D;">#FF3B30</span>
+              </div>
+              <div style="margin-top: 2px; font-size: 13px; line-height: 18px; color: #6B655D;">只給清除資料，跟朱分開</div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <section>
+        <h2 style="margin: 0 0 12px; font-family: 'Noto Serif TC', 'Songti TC', serif; font-weight: 700; font-size: 20px; line-height: 28px; color: #231F1B;">二、字的角色</h2>
+        <div style="border-radius: 22px; background: #FFFFFF; padding: 16px 22px;">
+
+          <h3 style="margin: 0 0 4px; font-size: 12px; font-weight: 600; line-height: 18px; color: #6B655D;">宋體（Songti TC，畫板用 Noto Serif TC 代）</h3>
+
+          <div style="display: flex; align-items: baseline; gap: 12px; padding: 6px 0; border-bottom: 1px solid #ECE7DD;">
+            <span style="width: 84px; flex: none; font-size: 12px; line-height: 18px; color: #6B655D;">34 Black</span>
+            <span style="flex: 1; min-width: 0; font-family: 'Noto Serif TC', 'Songti TC', serif; font-weight: 900; font-size: 34px; line-height: 44px; color: #231F1B;">瓜相</span>
+            <span style="flex: none; font-size: 13px; line-height: 18px; color: #6B655D;">首頁標題</span>
+          </div>
+          <div style="display: flex; align-items: baseline; gap: 12px; padding: 6px 0; border-bottom: 1px solid #ECE7DD;">
+            <span style="width: 84px; flex: none; font-size: 12px; line-height: 18px; color: #6B655D;">28 Black</span>
+            <span style="flex: 1; min-width: 0; font-family: 'Noto Serif TC', 'Songti TC', serif; font-weight: 900; font-size: 28px; line-height: 36px; color: #231F1B;">一輩子財運旺</span>
+            <span style="flex: none; font-size: 13px; line-height: 18px; color: #6B655D;">今日一句</span>
+          </div>
+          <div style="display: flex; align-items: baseline; gap: 12px; padding: 6px 0; border-bottom: 1px solid #ECE7DD;">
+            <span style="width: 84px; flex: none; font-size: 12px; line-height: 18px; color: #6B655D;">21 Bold</span>
+            <span style="flex: 1; min-width: 0; font-family: 'Noto Serif TC', 'Songti TC', serif; font-weight: 700; font-size: 21px; line-height: 28px; color: #231F1B;">比一般人出眾</span>
+            <span style="flex: none; font-size: 13px; line-height: 18px; color: #6B655D;">結論</span>
+          </div>
+          <div style="display: flex; align-items: baseline; gap: 12px; padding: 6px 0; border-bottom: 1px solid #ECE7DD;">
+            <span style="width: 84px; flex: none; font-size: 12px; line-height: 18px; color: #6B655D;">19 Bold</span>
+            <span style="flex: 1; min-width: 0; font-family: 'Noto Serif TC', 'Songti TC', serif; font-weight: 700; font-size: 19px; line-height: 26px; color: #231F1B;">古書怎麼說你</span>
+            <span style="flex: none; font-size: 13px; line-height: 18px; color: #6B655D;">區塊標題</span>
+          </div>
+          <div style="display: flex; align-items: baseline; gap: 12px; padding: 6px 0;">
+            <span style="width: 84px; flex: none; font-size: 12px; line-height: 18px; color: #6B655D;">15</span>
+            <span style="flex: 1; min-width: 0; font-family: 'Noto Serif TC', 'Songti TC', serif; font-weight: 500; font-size: 15px; line-height: 22px; color: #6B655D;">截筒懸膽，千倉萬箱</span>
+            <span style="flex: none; font-size: 13px; line-height: 18px; color: #6B655D;">原文</span>
+          </div>
+
+          <h3 style="margin: 18px 0 4px; font-size: 12px; font-weight: 600; line-height: 18px; color: #6B655D;">系統字（PingFang TC，畫板用 Noto Sans TC 代）</h3>
+
+          <div style="display: flex; align-items: baseline; gap: 12px; padding: 6px 0; border-bottom: 1px solid #ECE7DD;">
+            <span style="width: 84px; flex: none; font-size: 12px; line-height: 18px; color: #6B655D;">17</span>
+            <span style="flex: 1; min-width: 0; font-size: 17px; line-height: 24px; color: #231F1B;">掃一次臉，看古書怎麼說你。</span>
+            <span style="flex: none; font-size: 13px; line-height: 18px; color: #6B655D;">內文</span>
+          </div>
+          <div style="display: flex; align-items: baseline; gap: 12px; padding: 6px 0; border-bottom: 1px solid #ECE7DD;">
+            <span style="width: 84px; flex: none; font-size: 12px; line-height: 18px; color: #6B655D;">16 Semibold</span>
+            <span style="flex: 1; min-width: 0; font-size: 16px; font-weight: 600; line-height: 22px; color: #231F1B;">兄弟姊妹多，處得來</span>
+            <span style="flex: none; font-size: 13px; line-height: 18px; color: #6B655D;">列表的好處</span>
+          </div>
+          <div style="display: flex; align-items: baseline; gap: 12px; padding: 6px 0; border-bottom: 1px solid #ECE7DD;">
+            <span style="width: 84px; flex: none; font-size: 12px; line-height: 18px; color: #6B655D;">15</span>
+            <span style="flex: 1; min-width: 0; font-size: 15px; line-height: 22px; color: #231F1B;">你的眉毛、鼻子，長成古書寫的樣子。</span>
+            <span style="flex: none; font-size: 13px; line-height: 18px; color: #6B655D;">說明</span>
+          </div>
+          <div style="display: flex; align-items: baseline; gap: 12px; padding: 6px 0; border-bottom: 1px solid #ECE7DD;">
+            <span style="width: 84px; flex: none; font-size: 12px; line-height: 18px; color: #6B655D;">13</span>
+            <span style="flex: 1; min-width: 0; font-size: 13px; line-height: 20px; color: #6B655D;"><span style="font-weight: 500;">錢財</span><span style="margin-left: 16px;">11月26日掃的</span></span>
+            <span style="flex: none; font-size: 13px; line-height: 18px; color: #6B655D;">主題名和小字</span>
+          </div>
+          <div style="display: flex; align-items: baseline; gap: 12px; padding: 6px 0; border-bottom: 1px solid #ECE7DD;">
+            <span style="width: 84px; flex: none; font-size: 12px; line-height: 18px; color: #6B655D;">12</span>
+            <span style="flex: 1; min-width: 0; font-size: 12px; line-height: 18px; color: #6B655D;">《麻衣相法》〈十二宮〉</span>
+            <span style="flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; line-height: 18px; color: #6B655D;"><span style="display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: 5px; background: #231F1B; color: #FFFFFF; font-size: 11px; font-weight: 600; line-height: 1;">新</span>書名，放在原文下面</span>
+          </div>
+          <div style="display: flex; align-items: baseline; gap: 12px; padding: 6px 0;">
+            <span style="width: 84px; flex: none; font-size: 12px; line-height: 18px; color: #6B655D;">10</span>
+            <span style="flex: 1; min-width: 0; font-size: 10px; font-weight: 500; line-height: 16px; color: #231F1B;"><span>總覽</span><span style="margin-left: 16px;">面相</span><span style="margin-left: 16px;">問古書</span></span>
+            <span style="flex: none; font-size: 13px; line-height: 18px; color: #6B655D;">分頁列</span>
+          </div>
+
+        </div>
+      </section>
+
+    </div>
+
+    <div style="width: 600px; flex: none; display: flex; flex-direction: column; gap: 32px;">
+
+      <section>
+        <h2 style="margin: 0 0 12px; font-family: 'Noto Serif TC', 'Songti TC', serif; font-weight: 700; font-size: 20px; line-height: 28px; color: #231F1B;">三、元件</h2>
+        <div style="display: flex; flex-direction: column; gap: 16px;">
+
+          <div style="display: flex; border-radius: 22px; background: #FFFFFF; padding: 18px 22px;">
+            <div style="width: 180px; flex: none;">
+              <h3 style="margin: 0; font-size: 12px; font-weight: 600; line-height: 18px; color: #6B655D;">陰刻印章</h3>
+              <div style="display: flex; align-items: flex-end; gap: 18px; margin-top: 12px;">
+                <div style="display: flex; flex-direction: column; align-items: center; gap: 6px;">
+                  <div aria-hidden="true" style="width: 52px; height: 52px; border-radius: 8px; background: #B33A2B; box-shadow: inset 0 0 0 3px #B33A2B, inset 0 0 0 4.5px rgba(255,255,255,0.55); display: flex; align-items: center; justify-content: center; font-family: 'Noto Serif TC', 'Songti TC', serif; font-weight: 900; font-size: 28px; color: #FFFFFF;">木</div>
+                  <span style="font-size: 12px; line-height: 16px; color: #6B655D;">52</span>
+                </div>
+                <div style="display: flex; flex-direction: column; align-items: center; gap: 6px;">
+                  <div aria-hidden="true" style="width: 64px; height: 64px; border-radius: 10px; background: #B33A2B; box-shadow: inset 0 0 0 3px #B33A2B, inset 0 0 0 5px rgba(255,255,255,0.55); display: flex; align-items: center; justify-content: center; font-family: 'Noto Serif TC', 'Songti TC', serif; font-weight: 900; font-size: 34px; color: #FFFFFF;">木</div>
+                  <span style="font-size: 12px; line-height: 16px; color: #6B655D;">64</span>
+                </div>
+              </div>
+            </div>
+            <div aria-hidden="true" style="width: 1px; flex: none; margin: 0 22px; background: #ECE7DD;"></div>
+            <div style="flex: 1; min-width: 0;">
+              <h3 style="margin: 0; font-size: 12px; font-weight: 600; line-height: 18px; color: #6B655D;">判讀小章</h3>
+              <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px;">
+                <span style="display: inline-flex; align-items: center; height: 22px; box-sizing: border-box; padding: 0 7px; border: 1px solid #B33A2B; border-radius: 6px; color: #B33A2B; font-size: 13px; font-weight: 600; white-space: nowrap;">相符</span>
+                <span style="display: inline-flex; align-items: center; height: 22px; box-sizing: border-box; padding: 0 8px; border-radius: 6px; background: #EFEBE3; color: #6B655D; font-size: 13px; font-weight: 600; white-space: nowrap;">不同</span>
+                <span style="display: inline-flex; align-items: center; height: 22px; box-sizing: border-box; padding: 0 8px; border-radius: 6px; background: #EFEBE3; color: #6B655D; font-size: 13px; font-weight: 600; white-space: nowrap;">介於中間</span>
+                <span style="display: inline-flex; align-items: center; height: 22px; box-sizing: border-box; padding: 0 7px; border: 1px dashed #A1A1A6; border-radius: 6px; color: #6B655D; font-size: 13px; font-weight: 600; white-space: nowrap;">這次沒看</span>
+              </div>
+            </div>
+          </div>
+
+          <div style="border-radius: 22px; background: #FFFFFF; padding: 18px 24px 20px;">
+            <h3 style="margin: 0 0 14px; font-size: 12px; font-weight: 600; line-height: 18px; color: #6B655D;">刻度尺放大版</h3>
+
+            <div style="width: 480px; margin: 0 auto;">
+            <div style="font-size: 22.5px; line-height: 31px; color: #231F1B;">古書說眉毛要比眼睛長。你的眉毛比眼睛長，這一條對上了。</div>
+            <div style="position: relative; height: 128px; margin-top: -30px;">
+              <div style="position: absolute; left: calc(52% - 1.5px); top: 33px; font-size: 16.5px; font-weight: 600; line-height: 18px; color: #B33A2B; white-space: nowrap;">古書</div>
+              <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 60px; height: 12px; border-radius: 6px; background: #EFEBE3; overflow: hidden;">
+                <div style="position: absolute; left: 52%; right: 0; top: 0; bottom: 0; background: #E9B8AE;"></div>
+              </div>
+              <div aria-hidden="true" style="position: absolute; left: calc(52% - 1.5px); top: 54px; width: 3px; height: 24px; border-radius: 1.5px; background: #B33A2B;"></div>
+              <div aria-hidden="true" style="position: absolute; left: calc(61% - 12px); top: 54px; width: 24px; height: 24px; border-radius: 12px; background: #231F1B; box-shadow: 0 0 0 4.5px #FFFFFF, 0 1.5px 6px 4.5px rgba(35,31,27,0.16);"></div>
+              <div style="position: absolute; left: 0; top: 78px; font-size: 18px; line-height: 21px; color: #6B655D;">短</div>
+              <div style="position: absolute; right: 0; top: 78px; font-size: 18px; line-height: 21px; color: #6B655D;">長</div>
+              <div aria-hidden="true" style="position: absolute; left: calc(52% - 0.5px); top: 80px; width: 1px; height: 28px; background: #A8A29A;"></div>
+              <div aria-hidden="true" style="position: absolute; left: calc(61% - 0.5px); top: 85px; width: 1px; height: 23px; background: #A8A29A;"></div>
+              <div aria-hidden="true" style="position: absolute; left: calc(76% - 0.5px); top: 74px; width: 1px; height: 34px; background: #A8A29A;"></div>
+              <div style="position: absolute; left: 52%; top: 110px; transform: translateX(-50%); font-size: 13px; font-weight: 500; line-height: 18px; color: #231F1B; white-space: nowrap;">分界</div>
+              <div style="position: absolute; left: 61%; top: 110px; transform: translateX(-50%); font-size: 13px; font-weight: 500; line-height: 18px; color: #231F1B; white-space: nowrap;">你</div>
+              <div style="position: absolute; left: 76%; top: 110px; transform: translateX(-50%); font-size: 13px; font-weight: 500; line-height: 18px; color: #231F1B; white-space: nowrap;">古書寫的那一段</div>
+            </div>
+            </div>
+
+            <div style="width: 480px; margin: 22px auto 0;">
+            <div style="font-size: 22.5px; line-height: 31px; color: #231F1B;">古書說嘴角不要往下垂。你的嘴角微微往下，剛好在古書那條線上，這一條只算一半。</div>
+            <div style="position: relative; height: 128px; margin-top: -30px;">
+              <div style="position: absolute; left: calc(50% - 1.5px); top: 33px; font-size: 16.5px; font-weight: 600; line-height: 18px; color: #B33A2B; white-space: nowrap;">古書</div>
+              <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 60px; height: 12px; border-radius: 6px; background: #EFEBE3; overflow: hidden;">
+                <div style="position: absolute; left: 50%; right: 0; top: 0; bottom: 0; background: #E9B8AE;"></div>
+                <div style="position: absolute; left: 44%; width: 12%; top: 0; bottom: 0; background: #F3DCD6;"></div>
+              </div>
+              <div aria-hidden="true" style="position: absolute; left: calc(50% - 1.5px); top: 54px; width: 3px; height: 24px; border-radius: 1.5px; background: #B33A2B;"></div>
+              <div aria-hidden="true" style="position: absolute; left: calc(47% - 12px); top: 54px; width: 24px; height: 24px; box-sizing: border-box; border: 4.5px solid #231F1B; border-radius: 12px; background: #FFFFFF;"></div>
+              <div style="position: absolute; left: 0; top: 78px; font-size: 18px; line-height: 21px; color: #6B655D;">往下</div>
+              <div style="position: absolute; right: 0; top: 78px; font-size: 18px; line-height: 21px; color: #6B655D;">往上</div>
+              <div aria-hidden="true" style="position: absolute; left: calc(53.5% - 0.5px); top: 74px; width: 1px; height: 34px; background: #A8A29A;"></div>
+              <div style="position: absolute; left: 53.5%; top: 110px; transform: translateX(-50%); font-size: 13px; font-weight: 500; line-height: 18px; color: #231F1B; white-space: nowrap;">交界那一小段</div>
+            </div>
+            </div>
+          </div>
+
+          <div style="display: flex; align-items: flex-start; gap: 16px;">
+            <div style="width: 222px; flex: none;">
+              <h3 style="margin: 0 0 8px; font-size: 12px; font-weight: 600; line-height: 18px; color: #6B655D;">朱絲欄雙框卡</h3>
+              <div style="position: relative; border-radius: 24px; background: #FFFFFF; padding: 26px 24px 22px;">
+                <div aria-hidden="true" style="position: absolute; left: 8px; top: 8px; right: 8px; bottom: 8px; border: 1.5px solid #D9A79D; border-radius: 17px;"></div>
+                <div aria-hidden="true" style="position: absolute; left: 12px; top: 12px; right: 12px; bottom: 12px; border: 0.75px solid #E8C7BF; border-radius: 13px;"></div>
+                <p style="position: relative; margin: 0; font-size: 14px; line-height: 1.6; color: #231F1B;">雙線朱框是古書手抄本的格線，只用在今日一句和報告封面，不要每張卡都加</p>
+              </div>
+            </div>
+            <div style="width: 362px; flex: none;">
+              <h3 style="margin: 0 0 8px; font-size: 12px; font-weight: 600; line-height: 18px; color: #6B655D;">浮起的三格分頁列</h3>
+              <nav aria-label="報告分頁" style="position: relative; width: 362px; height: 58px; border-radius: 29px; background: rgba(255,255,255,0.80); border: 0.5px solid rgba(0,0,0,0.06); box-shadow: 0 6px 22px rgba(40,30,20,0.10); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 4px; box-sizing: border-box;">
+                <button type="button" aria-label="總覽" style="all: unset; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: 25px; background: rgba(35,31,27,0.06); color: #B33A2B; cursor: pointer;">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h8l4.5 4.5v12.5H6z"></path><path d="M14 3.5V8h4.5"></path><path d="M9 12.5h6M9 16h6"></path></svg>
+                  <span style="font-size: 10px; font-weight: 600;">總覽</span>
+                </button>
+                <button type="button" aria-label="面相" style="all: unset; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: 25px; color: #231F1B; cursor: pointer;">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"></circle><path d="M8.6 14.2c.9 1.4 2.1 2.1 3.4 2.1s2.5-.7 3.4-2.1"></path><circle cx="9.3" cy="10" r="1.1" fill="currentColor" stroke="none"></circle><circle cx="14.7" cy="10" r="1.1" fill="currentColor" stroke="none"></circle></svg>
+                  <span style="font-size: 10px; font-weight: 500;">面相</span>
+                </button>
+                <button type="button" aria-label="問古書" style="all: unset; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: 25px; color: #231F1B; cursor: pointer;">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 5A1.5 1.5 0 0 1 7 3.5h11.5v14H7a1.5 1.5 0 0 0-1.5 1.5z"></path><path d="M5.5 19A1.5 1.5 0 0 0 7 20.5h11.5"></path><path d="M9.5 7.5h5"></path></svg>
+                  <span style="font-size: 10px; font-weight: 500;">問古書</span>
+                </button>
+              </nav>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <section>
+        <h2 style="margin: 0 0 12px; font-family: 'Noto Serif TC', 'Songti TC', serif; font-weight: 700; font-size: 20px; line-height: 28px; color: #231F1B;">四、實作對照</h2>
+        <div style="border-radius: 22px; background: #FFFFFF; padding: 4px 22px;">
+
+          <div style="display: flex; gap: 16px; padding: 10px 0; border-bottom: 1px solid #ECE7DD; font-size: 12px; font-weight: 600; line-height: 18px; color: #6B655D;">
+            <span style="width: 200px; flex: none; font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;">Theme.swift</span>
+            <span style="flex: 1; min-width: 0;">改法</span>
+          </div>
+
+          <div style="display: flex; align-items: flex-start; gap: 16px; padding: 11px 0; border-bottom: 1px solid #ECE7DD;">
+            <div style="width: 200px; flex: none; font-size: 13px; line-height: 22px;"><code style="font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 13px; line-height: 20px; padding: 1px 6px; border-radius: 6px; background: #F7F4EC; color: #231F1B;">Theme.ink</code><span style="display: inline-flex; align-items: center; height: 18px; margin-left: 8px; padding: 0 6px; vertical-align: 1px; border-radius: 5px; background: #231F1B; color: #FFFFFF; font-size: 11px; font-weight: 600; line-height: 1;">新</span></div>
+            <div style="flex: 1; min-width: 0; font-size: 14px; line-height: 22px; color: #231F1B;">淺色 #231F1B、深色 #F2EDE4</div>
+          </div>
+
+          <div style="display: flex; align-items: flex-start; gap: 16px; padding: 11px 0; border-bottom: 1px solid #ECE7DD;">
+            <div style="width: 200px; flex: none; font-size: 13px; line-height: 22px;"><code style="font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 13px; line-height: 20px; padding: 1px 6px; border-radius: 6px; background: #F7F4EC; color: #231F1B;">Theme.secondary</code></div>
+            <div style="flex: 1; min-width: 0; font-size: 14px; line-height: 22px; color: #231F1B;">淺色 #66666D 改 #6B655D，深色照舊 #A1A1A8</div>
+          </div>
+
+          <div style="display: flex; align-items: flex-start; gap: 16px; padding: 11px 0; border-bottom: 1px solid #ECE7DD;">
+            <div style="width: 200px; flex: none; font-size: 13px; line-height: 22px;"><code style="font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 13px; line-height: 20px; padding: 1px 6px; border-radius: 6px; background: #F7F4EC; color: #231F1B;">Theme.danger</code></div>
+            <div style="flex: 1; min-width: 0; font-size: 14px; line-height: 22px; color: #231F1B;">改用系統紅</div>
+          </div>
+
+          <div style="display: flex; align-items: flex-start; gap: 16px; padding: 11px 0; border-bottom: 1px solid #ECE7DD;">
+            <div style="width: 200px; flex: none; font-size: 13px; line-height: 22px;"><code style="font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 13px; line-height: 20px; padding: 1px 6px; border-radius: 6px; background: #F7F4EC; color: #231F1B;">Theme.mark</code></div>
+            <div style="flex: 1; min-width: 0; font-size: 14px; line-height: 22px; color: #231F1B;">宋體粗體照舊（STSongti-TC-Bold，沒有就用一般宋體）</div>
+          </div>
+
+          <div style="display: flex; align-items: flex-start; gap: 16px; padding: 11px 0; border-bottom: 1px solid #ECE7DD;">
+            <div style="width: 200px; flex: none; font-size: 13px; line-height: 22px;"><code style="font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 13px; line-height: 20px; padding: 1px 6px; border-radius: 6px; background: #F7F4EC; color: #231F1B;">VerdictTag</code>、<code style="font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 13px; line-height: 20px; padding: 1px 6px; border-radius: 6px; background: #F7F4EC; color: #231F1B;">RulerView</code></div>
+            <div style="flex: 1; min-width: 0; font-size: 14px; line-height: 22px; color: #231F1B;">判讀小章四種字樣；刻度尺的「你」改墨色點；尺上加「古書」兩字</div>
+          </div>
+
+          <div style="display: flex; align-items: flex-start; gap: 16px; padding: 11px 0;">
+            <div style="width: 200px; flex: none; font-size: 13px; line-height: 22px;"><code style="font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 13px; line-height: 20px; padding: 1px 6px; border-radius: 6px; background: #F7F4EC; color: #231F1B;">ReportTab</code></div>
+            <div style="flex: 1; min-width: 0; font-size: 14px; line-height: 22px; color: #231F1B;">拿掉 <code style="font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 13px; line-height: 20px; padding: 1px 6px; border-radius: 6px; background: #F7F4EC; color: #231F1B;">.settings</code>，報告只剩三格</div>
+          </div>
+
+        </div>
+      </section>
+
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1500}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>
