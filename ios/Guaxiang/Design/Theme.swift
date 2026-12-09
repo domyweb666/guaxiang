@@ -118,8 +118,11 @@ enum Theme {
 
     // MARK: 報告的懸浮視窗
 
-    /// 半高：約佔下半
-    static let windowFraction: CGFloat = 0.5
+    /// 半高：扣掉狀態列和底部之後的 58%（改版第 1 項，2026-12-09，原本 0.5）。
+    /// 總覽改成「你的相書」目錄後，封面卡比原本的臉形卡高；半高要看得到封面、「目錄」和運勢前一兩列，
+    /// 6.3 吋手機約多 66 點（研究估的 0.56 少 50 點，只露得出封面和目錄標題）。照片區跟著矮一點，臉自動往上縮。
+    /// 真機看：下巴會不會被蓋到、目錄露出幾列
+    static let windowFraction: CGFloat = 0.58
     static let windowHalf = PresentationDetent.fraction(windowFraction)
     static let windowRadius: CGFloat = 36
     /// 在橫條和標題列上拉這麼多就換高度，或放手時有這個速度（每秒幾點）

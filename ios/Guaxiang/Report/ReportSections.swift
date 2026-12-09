@@ -60,20 +60,15 @@ struct ReportSectionView: View {
     private func wuxingHead(_ wx: WuxingResult, _ type: WuxingType) -> some View {
         CardBlock(divider: false) {
             VStack(spacing: Theme.item) {
-                Text(wx.host)
-                    .font(Theme.mark)
-                    .foregroundStyle(Theme.accent)
-                    .frame(width: Theme.markSize, height: Theme.markSize)
-                    .background(Theme.accentSoft)
-                    .clipShape(RoundedRectangle(cornerRadius: Theme.innerRadius, style: .continuous))
-                    .accessibilityHidden(true)
+                // 跟總覽封面同一顆印章；結論改墨色宋體，朱只給古書（改版 2026-12-09 顏色分工）
+                Seal(text: wx.host)
                 HStack(spacing: Theme.tight) {
                     Text(report.shapeName).foregroundStyle(Theme.secondary)
                     InfoButton(subject: "臉形") { report.wuxingNote }
                 }
                 Text(report.shapeGood)
-                    .font(.title2.bold())
-                    .foregroundStyle(Theme.accent)
+                    .font(Theme.conclusion)
+                    .foregroundStyle(Theme.ink)
                     .multilineTextAlignment(.center)
                 Text("古書說，\(type.plainLine)")
                     .multilineTextAlignment(.center)
@@ -95,8 +90,8 @@ struct ReportSectionView: View {
                 CardBlock(divider: false) {
                     HStack(spacing: Theme.item) {
                         Text(r.good ?? r.headline ?? "")
-                            .font(r.good == nil ? .headline : .title3.weight(.bold))
-                            .foregroundStyle(r.good == nil ? Color.primary : Theme.accent)
+                            .font(r.good == nil ? .headline : Theme.conclusionRow)
+                            .foregroundStyle(Theme.ink)
                             .fixedSize(horizontal: false, vertical: true)
                         InfoButton(subject: r.headline ?? "") { report.note(rule: r) }
                         Spacer(minLength: 0)
@@ -136,7 +131,10 @@ struct ReportSectionView: View {
         Note(why)
     }
 
-    private var skipped: [(String, String)] {
+    private var skipped: [(String, String)] { Self.skippedList(m) }
+
+    /// 掃描前選了不看的：哪一塊、為什麼。總覽目錄「這次沒看的」的項數也算這幾項
+    static func skippedList(_ m: Measurement) -> [(String, String)] {
         var out: [(String, String)] = []
         if !m.hasHair { out.append(("臉的上段", "沒有拉髮際線")) }
         if m.answers.browTattoo { out.append(("眉毛、兩眉中間", "你勾了紋眉或修眉")) }
