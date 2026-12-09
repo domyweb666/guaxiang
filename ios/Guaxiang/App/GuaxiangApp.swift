@@ -459,7 +459,7 @@ struct HomeView: View {
         let type = r.wuxing.flatMap { r.rules.wuxing.types[$0.host] }
         let small = (withShape && type?.good != nil) ? "\(r.shapeName)・\(type?.plainShape ?? "")" : r.shapeName
         return HStack(spacing: Theme.group) {
-            Seal(text: r.wuxing?.host ?? "？")
+            HomeSeal(text: r.wuxing?.host ?? "？")
             VStack(alignment: .leading, spacing: Theme.tight / 2) {
                 Text(small).font(.footnote).foregroundStyle(Theme.secondary)
                 Text(r.shapeGood).font(Theme.conclusion).foregroundStyle(Theme.ink)
@@ -748,7 +748,7 @@ private enum HomeStyle {
 }
 
 /// 陰刻印章：朱底白字，裡面一圈細白線。大小固定，字不跟著系統字級放大，不然會撐出印章
-private struct Seal: View {
+private struct HomeSeal: View {
     let text: String
 
     var body: some View {
