@@ -12,6 +12,8 @@ struct DailyLine: Equatable {
     let line: String
     /// 古書原文，沒有就不放
     let quote: String?
+    /// 原文出自哪本書，照 rules.json 那一條的 source。沒有原文就沒有書名
+    let source: String?
     /// 點了跳到報告哪一區；流年沒有對應的區
     let section: ReportSection?
     /// 換日也不會變的代號，測試和「今天看過了」用
@@ -27,14 +29,14 @@ enum Daily {
             out.append(
                 DailyLine(
                     topic: "\(wx.host)形人", good: good, line: type.plainLine, quote: type.yuanwen,
-                    section: .wuxing, key: "wuxing-\(wx.host)"))
+                    source: r.rules.wuxing.source, section: .wuxing, key: "wuxing-\(wx.host)"))
         }
 
         if let names = r.goodOfficials {
             out.append(
                 DailyLine(
                     topic: "五官", good: r.rules.wuxing.guanGood, line: "你的\(names)長成古書寫的樣子。", quote: nil,
-                    section: .officials, key: "officials"))
+                    source: nil, section: .officials, key: "officials"))
         }
 
         for x in r.fortunes where x.status == .pass {
@@ -42,14 +44,14 @@ enum Daily {
             out.append(
                 DailyLine(
                     topic: x.palace.topic, good: say.good, line: say.pass, quote: x.palace.yuanwen,
-                    section: .palaces, key: "palace-\(x.palace.id)"))
+                    source: x.palace.yuanwen == nil ? nil : x.palace.source, section: .palaces, key: "palace-\(x.palace.id)"))
         }
 
         if let good = r.santingGood {
             out.append(
                 DailyLine(
                     topic: "臉的三段", good: good, line: r.santingFront, quote: r.santingRule?.yuanwen,
-                    section: .santing, key: "santing"))
+                    source: r.santingRule?.yuanwen == nil ? nil : r.santingRule?.source, section: .santing, key: "santing"))
         }
 
         for rule in r.others {
@@ -57,7 +59,7 @@ enum Daily {
             out.append(
                 DailyLine(
                     topic: rule.part, good: good, line: rule.goodLine ?? rule.baihua, quote: rule.yuanwen,
-                    section: .others, key: "rule-\(rule.id)"))
+                    source: rule.yuanwen == nil ? nil : rule.source, section: .others, key: "rule-\(rule.id)"))
         }
 
         out = out.filter { $0.section.map { !isLocked($0) } ?? true }
@@ -71,7 +73,7 @@ enum Daily {
                 : "古書把一歲對應臉上一個部位，虛歲 \(ln.xu) 歲看這裡，管的是\(layer)。"
             out.append(
                 DailyLine(
-                    topic: "今年的流年", good: "今年走到\(row.name)（\(row.place)）", line: line, quote: nil, section: nil,
+                    topic: "今年的流年", good: "今年走到\(row.name)（\(row.place)）", line: line, quote: nil, source: nil, section: nil,
                     key: "liunian-\(ln.xu)"))
         }
         return out

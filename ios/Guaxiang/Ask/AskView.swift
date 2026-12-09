@@ -43,7 +43,11 @@ struct AskView: View {
     private static let space = "ask.scroll"
     private static let content = "ask.content"
 
-    init(report: Report, embedded: Bool = false, active: Bool = true) {
+    /// 從首頁起手題點進來：先填進輸入框，送不送由使用者按（同意流程照舊）
+    private let initialQuestion: String?
+
+    init(report: Report, embedded: Bool = false, active: Bool = true, initialQuestion: String? = nil) {
+        self.initialQuestion = initialQuestion
         self.report = report
         self.embedded = embedded
         self.active = active
@@ -109,6 +113,9 @@ struct AskView: View {
                 }
             }
             .onAppear(perform: reloadProfile)
+            .onAppear {
+                if let initialQuestion, question.isEmpty, chat.entries.isEmpty { question = initialQuestion }
+            }
             // 送出時 busy 已經是 true，不換；回答回來、清掉、沒問成時才換
             .onChange(of: chat.entries) { refreshChips() }
     }

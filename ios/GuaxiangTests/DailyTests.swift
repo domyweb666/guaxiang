@@ -64,6 +64,34 @@ final class DailyTests: XCTestCase {
         XCTAssertFalse(pool.contains { $0.key.hasPrefix("liunian-") })
     }
 
+    /// 首頁書籤的原文和書名：只從 rules.json 拿，有原文才有書名，書名就是那一條的 source
+    func testQuoteAndSourceComeFromRules() throws {
+        let r = try report()
+        let pool = Daily.pool(r, age: 35, isLocked: open)
+        for line in pool {
+            if line.quote == nil { XCTAssertNil(line.source, line.key) }
+            if line.source != nil { XCTAssertNotNil(line.quote, line.key) }
+            if line.key.hasPrefix("palace-") {
+                let id = String(line.key.dropFirst("palace-".count))
+                let palace = try XCTUnwrap(r.rules.palaces.first { $0.id == id })
+                XCTAssertEqual(line.quote, palace.yuanwen)
+                XCTAssertEqual(line.source, palace.yuanwen == nil ? nil : palace.source)
+            } else if line.key.hasPrefix("wuxing-") {
+                XCTAssertEqual(line.source, r.rules.wuxing.source)
+            } else if line.key.hasPrefix("rule-") {
+                let id = String(line.key.dropFirst("rule-".count))
+                let rule = try XCTUnwrap(r.rules.rules.first { $0.id == id })
+                XCTAssertEqual(line.source, rule.yuanwen == nil ? nil : rule.source)
+            } else if line.key.hasPrefix("liunian-") || line.key == "officials" {
+                XCTAssertNil(line.quote)
+                XCTAssertNil(line.source)
+            }
+        }
+        // 範例報告的錢財對上，書籤會帶〈十二宮〉
+        let money = try XCTUnwrap(pool.first { $0.key == "palace-caibo" })
+        XCTAssertEqual(money.source, "《麻衣相法》〈十二宮〉")
+    }
+
     func testShuffleIsAPermutation() {
         for n in [0, 1, 2, 7, 13] {
             XCTAssertEqual(Daily.shuffled(n, seed: 42).sorted(), Array(0..<n))
