@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// 古書相法插圖風的墨線臉：三停朱色虛線＋上停、中停、下停小字，部位一顆朱點拉細線到朱色膠囊標籤。
+/// 古書相法插圖風的墨線臉：三段朱色虛線＋上段、中段、下段小字（多米 12/09 定跟報告文字統一用「段」），部位一顆朱點拉細線到朱色膠囊標籤。
 /// 用在範例報告、第一次首頁預覽、照片刪掉或舊資料沒照片時、以後的分享圖（多米 12/09）。
 /// 部位在臉上的位置跟照片標註（AnnotatedPhoto）用同一張表：`Part(palace:)`。
 /// 沒有固定長寬比，鋪滿給它的大小、臉放在正中間；放在捲動區裡沒給高度時用設計稿的大小。
@@ -44,10 +44,10 @@ struct LineFace: View {
         .accessibilityLabel(spoken)
     }
 
-    /// 「臉部示意圖，畫出上停、中停、下停：眉毛是兄弟朋友，鼻頭是錢財」
+    /// 「臉部示意圖，畫出臉的上段、中段、下段：眉毛是兄弟朋友，鼻頭是錢財」
     private var spoken: String {
         var out = "臉部示意圖"
-        if showZones { out += "，畫出上停、中停、下停（臉的上、中、下三段）" }
+        if showZones { out += "，畫出臉的上段、中段、下段" }
         let parts = callouts.map { c in
             c.label == c.part.officialName ? c.label : "\(c.part.spokenName)是\(c.label)"
         }
@@ -258,7 +258,7 @@ extension LineFace.Callout {
 
 // MARK: 線描臉和照片標註共用的畫法
 
-/// 三停：朱色虛線＋上停、中停、下停小字，小字放在線的右端。
+/// 三段：朱色虛線＋上段、中段、下段小字，小字放在線的右端。
 /// 部位：朱點拉細線到朱色膠囊（白字），膠囊放臉的左右兩側，由上到下一左一右輪流，不壓到五官。
 /// 疊在照片上時，線和字底下墊一層白、膠囊加深色陰影，照片亮暗都看得清楚。
 enum FaceMarkup {
@@ -303,7 +303,7 @@ enum FaceMarkup {
         let box: CGRect
     }
 
-    static let zoneNames = ["上停", "中停", "下停"]
+    static let zoneNames = ["上段", "中段", "下段"]
 
     // MARK: 三停
 

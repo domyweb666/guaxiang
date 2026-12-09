@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 /// 這次掃的照片，疊上標註。跟自拍一樣左右相反（跟網頁版的標註圖相同）。
-/// 標註跟線描臉（LineFace）同一套畫法：三停朱色虛線＋上停、中停、下停小字，部位朱點拉線到朱色膠囊（多米 12/09）。
+/// 標註跟線描臉（LineFace）同一套畫法：三段朱色虛線＋上段、中段、下段小字，部位朱點拉線到朱色膠囊（多米 12/09）。
 /// 兩種用法：報告上半部滿版（給 fill），和標註圖那一頁的卡片（不給 fill）。
 /// 沒有照片（舊資料沒留、照片刪掉、範例）時畫線描臉，標同樣的部位，下面一句說明。
 struct AnnotatedPhoto: View {
@@ -146,7 +146,7 @@ struct AnnotatedPhoto: View {
     private func label(_ photo: FacePhoto) -> String {
         let zones =
             photo.marks.hairY == nil
-            ? "中停、下停（臉的中段、下段）的分界" : "上停、中停、下停（臉的上、中、下三段）的分界"
+            ? "臉的中段、下段的分界" : "臉的上段、中段、下段的分界"
         let officials = LineFace.Callout.officials.map(\.label).joined(separator: "、")
         let topics = labeledPalaces.map(\.palace.topic).joined(separator: "、")
         switch mode {

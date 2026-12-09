@@ -50,6 +50,9 @@ struct FacePage: View {
                 .font(.footnote)
                 .foregroundStyle(Theme.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+                // 畫面上拿掉了大標（不重複三層），旁白照樣有這一區的標題可以跳（多米 12/09）
+                .accessibilityLabel("\(subject)。\(text)")
+                .accessibilityAddTraits(.isHeader)
             if let note { InfoButton(subject: subject, note: note) }
             Spacer(minLength: 0)
         }
@@ -102,7 +105,7 @@ struct FacePage: View {
             if let names = report.goodOfficials {
                 VStack(alignment: .leading, spacing: Theme.tight) {
                     HStack(alignment: .top, spacing: Theme.tight) {
-                        good(report.rules.wuxing.guanGood).accessibilityAddTraits(.isHeader)
+                        good(report.rules.wuxing.guanGood)
                         InfoButton(subject: ReportSection.officials.title) { report.officialsNote }
                         Spacer(minLength: 0)
                     }
