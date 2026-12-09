@@ -85,7 +85,7 @@ struct PaywallView: View {
                         }
                     }
                     if let say = g.say {
-                        Text(say.good).font(.title3.weight(.bold)).foregroundStyle(Theme.accent)
+                        Text(say.good).font(.title3.weight(.bold)).foregroundStyle(Theme.ink)
                         Text(say.pass).fixedSize(horizontal: false, vertical: true)
                     }
                     

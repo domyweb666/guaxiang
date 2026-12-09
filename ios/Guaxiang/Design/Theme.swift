@@ -8,9 +8,21 @@ import UIKit
 /// 畫面檔只准用這裡的名字，不寫裸數字。
 enum Theme {
     // MARK: 顏色（淺色／深色各一份，對比都算過 4.5:1）
+    //
+    // 顏色分工（改版 2026-12-09 多米拍板）：
+    // 朱只給古書和主要動作：印章、古書那一段、相符、主要按鈕、選中的分頁。
+    // 結論、刻度尺上的「你」用墨色；刪除用系統紅，跟朱分開。
 
     /// 主色：朱紅。淺色 #B33A2B（白字 5.9:1），深色 #F2877A（深字 7.6:1）
     static let accent = dynamic(0xB33A2B, 0xF2877A)
+    /// 墨：結論、刻度尺上的「你」。淺色 #231F1B（紙底 15:1），深色 #F2EDE4
+    static let ink = dynamic(0x231F1B, 0xF2EDE4)
+    /// 朱絲欄雙框：外線、內線（古書手抄本的格線）。只用在今日一句和報告封面
+    static let ruleOuter = dynamic(0xD9A79D, 0x6E3A33)
+    static let ruleInner = dynamic(0xE8C7BF, 0x4F2E2A)
+    /// 目錄：編號和內容之間那條直線、列與列之間的細線
+    static let tocLine = dynamic(0xEBCFC8, 0x4F2E2A)
+    static let tocDivider = dynamic(0xF0DDD8, 0x38302E)
     /// 壓在主色上的字
     static let onAccent = dynamic(0xFFFFFF, 0x2A0E0A)
     static let accentSoft = dynamic(0xF6E4DF, 0x3A1E1B)
@@ -21,8 +33,8 @@ enum Theme {
     /// 提醒：琥珀（不穩、實驗、完整版的鎖）。不用紅，避免跟主色混在一起；判讀結果不用這個色
     static let bad = dynamic(0x7A4B00, 0xE9C46A)
     static let badSoft = dynamic(0xF6EBD5, 0x3A2F17)
-    /// 會刪東西的動作
-    static let danger = dynamic(0xC4372C, 0xFF6B5E)
+    /// 會刪東西的動作：系統紅（只給清除資料），跟朱紅分開
+    static let danger = Color(uiColor: .systemRed)
 
     /// 暖紙畫布（domy-design canvas.warm）
     static let canvas = dynamic(0xF7F4EC, 0x14130F)
@@ -31,7 +43,8 @@ enum Theme {
     static let fill = dynamic(0xEFEBE3, 0x2C2C2E)
     static let separator = dynamic(0xE5E1D8, 0x38383A)
     static let fieldBorder = dynamic(0xD8D3C8, 0x48484A)
-    static let secondary = dynamic(0x66666D, 0xA1A1A8)
+    /// 次要字：偏暖一點（紙底 5.3:1，白卡 5.7:1）
+    static let secondary = dynamic(0x6B655D, 0xA1A1A8)
     static let tertiary = dynamic(0xA1A1A6, 0x636366)
 
     // MARK: 照片上的標註（疊在照片上，淺色深色都一樣）
@@ -146,6 +159,31 @@ enum Theme {
         return Font.custom("Songti TC", size: 36, relativeTo: .largeTitle)
     }()
 
+    // 字的角色（改版設計規則頁）。宋體跟著系統字級縮放；粗的一律用 serifBold，理由同 mark
+    /// 首頁標題「瓜相」34
+    static let homeTitle = serifBold(34, relativeTo: .largeTitle)
+    /// 今日一句的大字 28
+    static let dailyLine = serifBold(28, relativeTo: .title)
+    /// 結論（臉形結論、目錄的好處）21／17
+    static let conclusion = serifBold(21, relativeTo: .title2)
+    static let conclusionRow = serifBold(17, relativeTo: .body)
+    /// 區塊標題 19
+    static let sectionTitle = serifBold(19, relativeTo: .title3)
+    /// 目錄的大號編號 30（一般字重）
+    static let tocNumber = Font.custom("Songti TC", size: 30, relativeTo: .title)
+    /// 卡片裡的原文 15
+    static let quoteSmall = Font.custom("Songti TC", size: 15, relativeTo: .subheadline)
+    /// 書名，放在原文下面：12 次要字
+    static let bookName = Font.caption
+
+    static func serifBold(_ size: CGFloat, relativeTo style: Font.TextStyle) -> Font {
+        let bold = "STSongti-TC-Bold"
+        if UIFont(name: bold, size: size) != nil {
+            return Font.custom(bold, size: size, relativeTo: style)
+        }
+        return Font.custom("Songti TC", size: size, relativeTo: style)
+    }
+
     private static func fixed(_ hex: UInt32) -> Color {
         Color(uiColor: rgb(hex))
     }
@@ -187,6 +225,49 @@ struct Card<Content: View>: View {
     }
 }
 
+/// 朱絲欄雙框：白卡片裡再畫兩道朱色細線（古書手抄本的格線）。
+/// 只用在今日一句和報告封面，用多了就變裝飾（多米 12/09）
+struct RuledFrame: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .background(Theme.card)
+            .clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
+            .overlay {
+                ZStack {
+                    RoundedRectangle(cornerRadius: Theme.cardRadius - Theme.item + 1, style: .continuous)
+                        .strokeBorder(Theme.ruleOuter, lineWidth: 1.5)
+                        .padding(Theme.item)
+                    RoundedRectangle(cornerRadius: Theme.cardRadius - Theme.group + 1, style: .continuous)
+                        .strokeBorder(Theme.ruleInner, lineWidth: 0.75)
+                        .padding(Theme.group)
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+    }
+}
+
+extension View {
+    /// 朱絲欄雙框卡片
+    func ruledCard() -> some View { modifier(RuledFrame()) }
+}
+
+/// 原文下面的書名：12 點次要字，例如《麻衣相法》〈十二宮〉。只用 rules.json 的 source，沒寫的不准編
+struct BookName: View {
+    let source: String
+
+    init(_ source: String) {
+        self.source = source
+    }
+
+    var body: some View {
+        Text(source)
+            .font(Theme.bookName)
+            .foregroundStyle(Theme.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 struct CardBlock<Content: View>: View {
     var divider = true
     @ViewBuilder var content: Content
@@ -214,7 +295,8 @@ struct SectionTitle: View {
 
     var body: some View {
         Text(text)
-            .font(.title2.bold())
+            .font(Theme.sectionTitle)
+            .foregroundStyle(Theme.ink)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, Theme.section - Theme.group)
             .padding(.horizontal, Theme.tight)
@@ -300,7 +382,7 @@ struct PrimaryButtonStyle: ButtonStyle {
         guard isEnabled else { return Theme.secondary }
         switch kind {
         case .primary: return Theme.onAccent
-        case .ghost: return Color.primary
+        case .ghost: return Theme.ink
         case .text: return Theme.accent
         }
     }
@@ -383,12 +465,12 @@ struct ReportRow: View {
             // 輔助字級時名稱和狀態左右擺會各擠成兩行，改成上下排（模擬器 2026-11-26 最大字級）
             if typeSize.isAccessibilitySize, let value {
                 VStack(alignment: .leading, spacing: Theme.tight / 2) {
-                    Text(title).font(.body).foregroundStyle(Color.primary)
+                    Text(title).font(.body).foregroundStyle(Theme.ink)
                     Text(value).font(.subheadline).foregroundStyle(Theme.secondary)
                 }
                 .fixedSize(horizontal: false, vertical: true)
             } else {
-                Text(title).font(.body).foregroundStyle(Color.primary)
+                Text(title).font(.body).foregroundStyle(Theme.ink)
             }
             if locked {
                 Text("完整版")
@@ -434,7 +516,7 @@ struct CheckRow: View {
                     .foregroundStyle(isOn ? Theme.accent : Theme.tertiary)
                     .contentTransition(.symbolEffect(.replace))
                 VStack(alignment: .leading, spacing: Theme.tight) {
-                    Text(title).font(.body).foregroundStyle(Color.primary).multilineTextAlignment(.leading)
+                    Text(title).font(.body).foregroundStyle(Theme.ink).multilineTextAlignment(.leading)
                     if let detail { Note(detail) }
                 }
                 Spacer(minLength: 0)
@@ -468,8 +550,8 @@ struct FaceSketch: View {
             features.addQuadCurve(to: p(0.53, 0.64), control: p(0.5, 0.66))
             features.move(to: p(0.4, 0.76))
             features.addQuadCurve(to: p(0.6, 0.76), control: p(0.5, 0.8))
-            context.stroke(face, with: .color(.primary), lineWidth: 2)
-            context.stroke(features, with: .color(.primary), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+            context.stroke(face, with: .color(Theme.ink), lineWidth: 2)
+            context.stroke(features, with: .color(Theme.ink), style: StrokeStyle(lineWidth: 2, lineCap: .round))
             for y in [0.2, 0.38, 0.64, 0.93] {
                 var line = Path()
                 line.move(to: p(0.04, y))

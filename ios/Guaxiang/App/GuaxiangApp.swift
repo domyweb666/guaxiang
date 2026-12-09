@@ -10,6 +10,7 @@ struct GuaxiangApp: App {
             RootView()
                 .environmentObject(model)
                 .tint(Theme.accent)
+                .foregroundStyle(Theme.ink)
                 .onAppear { Appearance.stored.apply() }
         }
     }
