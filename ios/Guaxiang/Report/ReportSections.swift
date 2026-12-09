@@ -146,7 +146,7 @@ struct ReportSectionView: View {
 
     private var diagramSection: some View {
         VStack(alignment: .leading, spacing: Theme.group) {
-            if !model.isSample, let photo = model.photo { AnnotatedPhoto(photo: photo) }
+            AnnotatedPhoto(photo: model.isSample ? nil : model.photo)
             Card {
                 CardBlock(divider: false) { FaceDiagram(frame: model.isSample ? nil : model.capture?.best.frame) }
             }

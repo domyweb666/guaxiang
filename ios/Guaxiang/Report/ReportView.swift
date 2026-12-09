@@ -115,18 +115,15 @@ struct ReportView: View {
         if pageOn { windowUp = true }
     }
 
-    /// 上半部：這次掃的照片。範例放示意圖，舊報告沒有照片就說明
+    /// 上半部：這次掃的照片。範例、舊報告沒有照片時放線描臉，標註畫法一樣（多米 12/09）
     @ViewBuilder private func top(_ stage: Stage) -> some View {
+        let mode: AnnotatedPhoto.Mode = tab == .face ? section.mode : .overview
         if model.isSample {
-            VStack(spacing: Theme.item) {
-                FaceSketch().frame(maxWidth: Theme.sketchWidth)
-                Note("範例沒有照片，這張是示意圖。")
-            }
-            .modifier(Clear(stage: stage))
-        } else if let photo = model.photo {
             AnnotatedPhoto(
-                photo: photo, mode: tab == .face ? section.mode : .overview, palaces: report.fortunes, fill: stage.fill
-            )
+                photo: nil, mode: mode, palaces: report.fortunes, fill: stage.fill,
+                note: "範例：古書插圖風的示意臉，真的報告放你的照片")
+        } else if let photo = model.photo {
+            AnnotatedPhoto(photo: photo, mode: mode, palaces: report.fortunes, fill: stage.fill)
                 .overlay(alignment: .top) {
                     LinearGradient(
                         colors: [Theme.canvas.opacity(Theme.scrimOpacity), Theme.canvas.opacity(0)], startPoint: .top,
@@ -136,22 +133,8 @@ struct ReportView: View {
                     .allowsHitTesting(false)
                 }
         } else {
-            Note("這份報告是之前的版本掃的，沒有留照片。再掃一次，照片和標註會放在這裡。")
-                .multilineTextAlignment(.center)
-                .modifier(Clear(stage: stage))
-        }
-    }
-
-    /// 放在返回列以下、視窗以上的那一段中間
-    private struct Clear: ViewModifier {
-        let stage: Stage
-
-        func body(content: Content) -> some View {
-            content
-                .padding(.horizontal, Theme.screenMargin)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding(.top, stage.fill.top)
-                .padding(.bottom, stage.fill.bottom)
+            // 沒照片的說明句 AnnotatedPhoto 自己會放
+            AnnotatedPhoto(photo: nil, mode: mode, palaces: report.fortunes, fill: stage.fill)
         }
     }
 

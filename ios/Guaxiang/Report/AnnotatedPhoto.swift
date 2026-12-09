@@ -1,8 +1,10 @@
 import SwiftUI
 import UIKit
 
-/// 這次掃的照片，疊上量測用到的位置。跟自拍一樣左右相反（跟網頁版的標註圖相同）。
-/// 兩種用法：報告上半部滿版（給 fill），和標註圖那一頁的卡片（不給 fill，底下有圖例）。
+/// 這次掃的照片，疊上標註。跟自拍一樣左右相反（跟網頁版的標註圖相同）。
+/// 標註跟線描臉（LineFace）同一套畫法：三停朱色虛線＋上停、中停、下停小字，部位朱點拉線到朱色膠囊（多米 12/09）。
+/// 兩種用法：報告上半部滿版（給 fill），和標註圖那一頁的卡片（不給 fill）。
+/// 沒有照片（舊資料沒留、照片刪掉、範例）時畫線描臉，標同樣的部位，下面一句說明。
 struct AnnotatedPhoto: View {
     /// 現在要亮哪一區的標註
     enum Mode: Equatable {
@@ -21,100 +23,150 @@ struct AnnotatedPhoto: View {
     }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    let photo: FacePhoto
-    var mode: Mode = .overview
-    var palaces: [PalaceResult] = []
+    let photo: FacePhoto?
+    var mode: Mode
+    var palaces: [PalaceResult]
     var fill: Fill?
+    /// 沒有照片時線描臉下面那一句。nil 用 noPhotoNote
+    var note: String?
     /// 標籤畫在 Canvas 裡，字的大小自己算好再給，不靠 Canvas 解析字型時看不看字級
     @ScaledMetric(relativeTo: .caption) var tagText: CGFloat = Theme.markText
 
+    init(
+        photo: FacePhoto?, mode: Mode = .overview, palaces: [PalaceResult] = [], fill: Fill? = nil,
+        note: String? = nil
+    ) {
+        self.photo = photo
+        self.mode = mode
+        self.palaces = palaces
+        self.fill = fill
+        self.note = note
+    }
+
+    static let noPhotoNote = "這份報告沒有留照片，這張是示意臉。再掃一次，照片和標註會放在這裡。"
+
     var body: some View {
-        if let fill {
-            layers(Self.crop(photo, fill: fill))
+        if let photo {
+            if let fill {
+                layers(photo, Self.crop(photo, fill: fill))
+                    .frame(width: fill.size.width, height: fill.size.height)
+                    .clipped()
+            } else {
+                card(photo)
+            }
+        } else if let fill {
+            sketch
+                .padding(.horizontal, Theme.screenMargin)
+                .padding(.top, fill.top)
+                .padding(.bottom, fill.bottom)
                 .frame(width: fill.size.width, height: fill.size.height)
-                .clipped()
         } else {
-            card
+            sketch
+                .padding(Theme.cardPad)
+                .frame(maxWidth: .infinity)
+                .background(Theme.card)
+                .clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
         }
     }
 
-    private var card: some View {
+    private func card(_ photo: FacePhoto) -> some View {
         let crop = Self.crop(photo)
         return VStack(alignment: .leading, spacing: 0) {
-            layers(crop)
+            layers(photo, crop)
                 .aspectRatio(crop.width / max(1, crop.height), contentMode: .fit)
                 .frame(maxWidth: .infinity)
-            legend
+            // 確認標註頁手動調過的點，照片上畫的是調過的位置
+            if let adjusted = adjustedLine(photo) {
+                Note(adjusted)
+                    .padding(.horizontal, Theme.cardPad)
+                    .padding(.vertical, Theme.rowPadV)
+            }
         }
         .background(Theme.card)
         .clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
     }
 
     /// 照片一層、每一區的標註各一層，換區時只改透明度
-    private func layers(_ crop: CGRect) -> some View {
+    private func layers(_ photo: FacePhoto, _ crop: CGRect) -> some View {
         ZStack {
             PhotoLayer(image: photo.image, crop: crop)
-            marks(.officials, crop).opacity(mode == .overview || mode == .officials ? 1 : 0)
-            marks(.santing, crop).opacity(mode == .overview || mode == .santing ? 1 : 0)
-            marks(.palaces, crop).opacity(mode == .palaces ? 1 : 0)
+            marks(.zones, photo, crop).opacity(zonesOn ? 1 : 0)
+            marks(.officials, photo, crop).opacity(officialsOn ? 1 : 0)
+            marks(.palaces, photo, crop).opacity(palacesOn ? 1 : 0)
         }
         .animation(reduceMotion ? nil : Theme.transition, value: mode)
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isImage)
-        .accessibilityLabel(adjustedLine.map { label + "。" + $0 } ?? label)
+        .accessibilityLabel(adjustedLine(photo).map { label(photo) + "。" + $0 } ?? label(photo))
     }
 
-    private func marks(_ kind: MarkLayer.Kind, _ crop: CGRect) -> MarkLayer {
+    private func marks(_ kind: MarkLayer.Kind, _ photo: FacePhoto, _ crop: CGRect) -> MarkLayer {
         MarkLayer(
             kind: kind, marks: photo.marks, image: photo.image.size, crop: crop,
             palaces: kind == .palaces ? palaces : [], textSize: min(tagText, Theme.markTextMax), top: fill?.top ?? 0,
             bottom: fill?.bottom ?? 0)
     }
 
-    private var label: String {
-        switch mode {
-        case .overview:
-            return photo.marks.hairY == nil ? "你的照片，標出五官，和臉的中段、下段的分界" : "你的照片，標出五官和臉的三段分界"
-        case .officials:
-            return "你的照片，標出眉、眼、鼻、嘴"
-        case .santing:
-            return photo.marks.hairY == nil ? "你的照片，標出臉的中段、下段的分界" : "你的照片，標出臉的三段分界"
-        case .palaces:
-            let judged = palaces.filter { $0.status != .unjudged && !MarkLayer.noSpot.contains($0.id) }
-            guard !judged.isEmpty else { return "你的照片，運勢這次都沒看" }
-            return "你的照片，標出運勢看的位置：" + judged.map(\.palace.topic).joined(separator: "、")
+    /// 沒有照片：線描臉標同樣的部位。換區時整張淡入淡出
+    private var sketch: some View {
+        VStack(spacing: Theme.item) {
+            ZStack {
+                LineFace(callouts: sketchCallouts, showZones: zonesOn)
+                    .id(mode)
+                    .transition(.opacity)
+            }
+            .animation(reduceMotion ? nil : Theme.transition, value: mode)
+            Note(note ?? Self.noPhotoNote)
+                .multilineTextAlignment(.center)
         }
     }
 
-    private var legend: some View {
-        VStack(alignment: .leading, spacing: Theme.item) {
-            HStack(spacing: Theme.group) {
-                key("眉", Theme.markBrow)
-                key("眼", Theme.markEye)
-                key("鼻", Theme.markNose)
-                key("嘴", Theme.markMouth)
-                key("三段分界", Theme.markLine)
-                Spacer(minLength: 0)
-            }
-            .accessibilityHidden(true)
-            // 確認標註頁手動調過的點，照片上畫的是調過的位置
-            if let adjusted = adjustedLine { Note(adjusted) }
+    private var sketchCallouts: [LineFace.Callout] {
+        if palacesOn { return LineFace.Callout.palaces(palaces) }
+        if officialsOn { return LineFace.Callout.officials }
+        return []
+    }
+
+    // MARK: 哪一區亮哪幾層
+
+    /// 運勢裡這次有看、臉上有位置的那幾件
+    private var labeledPalaces: [PalaceResult] {
+        palaces.filter { $0.status != .unjudged && LineFace.Part(palace: $0.id) != nil }
+    }
+
+    /// 總覽跟範例線描臉一樣標運勢；運勢鎖住、或一件都沒看，就標五官
+    private var palacesInOverview: Bool {
+        !ReportSection.palaces.locked && !labeledPalaces.isEmpty
+    }
+
+    private var zonesOn: Bool { mode == .overview || mode == .santing }
+    private var officialsOn: Bool { mode == .officials || (mode == .overview && !palacesInOverview) }
+    private var palacesOn: Bool { mode == .palaces || (mode == .overview && palacesInOverview) }
+
+    private func label(_ photo: FacePhoto) -> String {
+        let zones =
+            photo.marks.hairY == nil
+            ? "中停、下停（臉的中段、下段）的分界" : "上停、中停、下停（臉的上、中、下三段）的分界"
+        let officials = LineFace.Callout.officials.map(\.label).joined(separator: "、")
+        let topics = labeledPalaces.map(\.palace.topic).joined(separator: "、")
+        switch mode {
+        case .overview:
+            if palacesInOverview { return "你的照片，標出\(zones)，和運勢看的位置：" + topics }
+            return "你的照片，標出\(officials)，和\(zones)"
+        case .officials:
+            return "你的照片，標出\(officials)"
+        case .santing:
+            return "你的照片，標出\(zones)"
+        case .palaces:
+            guard !labeledPalaces.isEmpty else { return "你的照片，運勢這次都沒看" }
+            return "你的照片，標出運勢看的位置：" + topics
         }
-        .padding(.horizontal, Theme.cardPad)
-        .padding(.vertical, Theme.rowPadV)
     }
 
     /// 「你手動調了 N 個點」。沒調、或之前版本掃的就沒有這一句
-    private var adjustedLine: String? {
+    private func adjustedLine(_ photo: FacePhoto) -> String? {
         let n = photo.marks.adjustedCount
         return n > 0 ? "你手動調了 \(n) 個點" : nil
-    }
-
-    private func key(_ text: String, _ color: Color) -> some View {
-        HStack(spacing: Theme.tight) {
-            Circle().fill(color).frame(width: Theme.item, height: Theme.item)
-            Text(text).font(.footnote).foregroundStyle(Theme.secondary)
-        }
     }
 
     // MARK: 裁切
@@ -191,14 +243,11 @@ private struct PhotoLayer: View {
     }
 }
 
-/// 一區的標註
+/// 一區的標註，畫法在 FaceMarkup（LineFace.swift），跟線描臉同一套
 private struct MarkLayer: View {
     enum Kind {
-        case officials, santing, palaces
+        case zones, officials, palaces
     }
-
-    /// 這兩宮看的是整張臉，沒有一個位置可以點
-    static let noSpot: Set<String> = ["fude", "xiangmao"]
 
     let kind: Kind
     let marks: PhotoMarks
@@ -208,19 +257,32 @@ private struct MarkLayer: View {
     let palaces: [PalaceResult]
     /// 標籤的字多大
     let textSize: CGFloat
-    /// 上下被返回列和視窗蓋住的高度，十二宮的標籤不放進去
+    /// 上下被返回列和視窗蓋住的高度，標籤不放進去
     let top: CGFloat
     let bottom: CGFloat
 
     var body: some View {
         Canvas { context, size in
+            let style = FaceMarkup.Style.photo(textSize: textSize)
+            let area = CGRect(
+                x: Theme.tight, y: top + Theme.tight, width: max(1, size.width - Theme.tight * 2),
+                height: max(1, size.height - top - bottom - Theme.tight * 2))
+            let face = faceSpan(size)
+            let zoneFrom = max(Theme.group, face.lowerBound - Theme.section)
+            let zoneTo = min(size.width - Theme.group, face.upperBound + Theme.section)
+            let lines = zoneLines(size)
             switch kind {
-            case .officials: drawOfficials(context, size)
-            case .santing: drawSanting(context, size)
-            case .palaces: drawPalaces(context, size)
+            case .zones:
+                FaceMarkup.drawZones(context, lines: lines, from: zoneFrom, to: zoneTo, area: area, style: style)
+            case .officials, .palaces:
+                // 不管三停那一層現在亮不亮，標籤都閃開三停的小字，換區時標籤不跳位置
+                let avoid = FaceMarkup.zoneLabels(context, lines: lines, to: zoneTo, area: area, style: style).map(\.box)
+                drawParts(context, size, face: face, area: area, avoid: avoid, style: style)
             }
         }
     }
+
+    // MARK: 位置
 
     /// 照片上的位置 → 畫面上的位置。左右相反：照片的右邊畫在左邊
     private func place(_ uv: UV, _ size: CGSize) -> CGPoint {
@@ -238,208 +300,98 @@ private struct MarkLayer: View {
         list.map { place($0, size) }
     }
 
-    // MARK: 五官
-
-    private func drawOfficials(_ context: GraphicsContext, _ size: CGSize) {
-        for brow in marks.brows { stroke(context, place(brow, size), Theme.markBrow, closed: false) }
-        for eye in marks.eyes { stroke(context, place(eye, size), Theme.markEye, closed: true) }
-        stroke(context, place(marks.lips, size), Theme.markMouth, closed: true)
-        let nose: [LM] = [.noseRoot, .noseBridge1, .noseBridge2, .noseBridge3, .noseBridge4, .noseTip, .subnasale]
-        stroke(context, nose.compactMap { place($0, size) }, Theme.markNose, closed: false)
+    /// 三停四條線的高度：髮際（使用者拉的）、眉心、鼻底、下巴。沒有的是 nil
+    private func zoneLines(_ size: CGSize) -> [CGFloat?] {
+        let ys: [Double?] = [marks.hairY, marks[.glabella]?.y, marks[.subnasale]?.y, marks[.chin]?.y]
+        return ys.map { y in y.map { place(UV(x: 0, y: $0), size).y } }
     }
 
-    private func stroke(_ context: GraphicsContext, _ points: [CGPoint], _ color: Color, closed: Bool) {
-        guard points.count > 1, let first = points.first else { return }
-        var path = Path()
-        path.move(to: first)
-        for p in points.dropFirst() { path.addLine(to: p) }
-        if closed { path.closeSubpath() }
-        context.stroke(
-            path, with: .color(color), style: StrokeStyle(lineWidth: Theme.markWidth, lineCap: .round, lineJoin: .round))
+    /// 臉在畫面上的左右範圍，標籤放在這外面
+    private func faceSpan(_ size: CGSize) -> ClosedRange<CGFloat> {
+        let edges: [LM] = [.cheekR, .cheekL, .jawR, .jawL, .templeR, .templeL]
+        let outline: [CGPoint] = (marks.brows + marks.eyes).flatMap { place($0, size) }
+        let xs: [CGFloat] = edges.compactMap { place($0, size)?.x } + outline.map(\.x)
+        guard let lo = xs.min(), let hi = xs.max(), hi > lo else { return (size.width / 4)...(size.width * 3 / 4) }
+        return lo...hi
     }
 
-    // MARK: 三停
+    // MARK: 五官、運勢
 
-    private func drawSanting(_ context: GraphicsContext, _ size: CGSize) {
-        let hair = marks.hairY, brow = marks[.glabella]?.y, nose = marks[.subnasale]?.y, chin = marks[.chin]?.y
-        let lines: [(name: String, y: Double?)] = [("髮際", hair), ("眉心", brow), ("鼻底", nose), ("下巴", chin)]
-        for line in lines {
-            guard let y = line.y else { continue }
-            divider(context, y: place(UV(x: 0, y: y), size).y, width: size.width, name: line.name)
-        }
-        // 兩條線之間寫是哪一段
-        let segments: [(name: String, top: Double?, bottom: Double?)] = [
-            ("上段", hair, brow), ("中段", brow, nose), ("下段", nose, chin)
-        ]
-        for s in segments {
-            guard let top = s.top, let bottom = s.bottom else { continue }
-            let y = place(UV(x: 0, y: (top + bottom) / 2), size).y
-            tag(context, s.name, at: CGPoint(x: Theme.group, y: y), anchor: .leading, color: .white, fill: Theme.markShade)
-        }
-    }
-
-    private func divider(_ context: GraphicsContext, y: CGFloat, width: CGFloat, name: String) {
-        var path = Path()
-        path.move(to: CGPoint(x: Theme.group, y: y))
-        path.addLine(to: CGPoint(x: width - Theme.group, y: y))
-        context.stroke(
-            path, with: .color(Theme.markLine), style: StrokeStyle(lineWidth: Theme.markWidth, dash: [8, 6]))
-        tag(
-            context, name, at: CGPoint(x: width - Theme.group, y: y), anchor: .trailing, color: Theme.markLineText,
-            fill: Theme.markLine)
-    }
-
-    // MARK: 十二宮
-
-    /// 看得到的畫朱紅小標籤寫是哪一件事，其他畫白色小圓點
-    private func drawPalaces(_ context: GraphicsContext, _ size: CGSize) {
-        var all: [PalaceMark] = []
-        for x in palaces {
-            let spots = palaceSpots(x.id, size).sorted { $0.x < $1.x }
-            guard !spots.isEmpty else { continue }
-            all.append(PalaceMark(name: x.status == .unjudged ? nil : x.palace.topic, spots: spots))
-        }
-        let face = featureBoxes(size)
-        var taken: [CGRect] = []
-        for (i, mark) in all.enumerated() {
-            guard let name = mark.name, let anchor = mark.spots.first else { continue }
-            var avoid: [Obstacle] = face.map { Obstacle(box: $0, weight: 1) }
-            for (j, other) in all.enumerated() {
-                let weight: CGFloat = j == i ? 20 : 2
-                for p in other.spots { avoid.append(Obstacle(box: dotBox(p), weight: weight)) }
+    private func drawParts(
+        _ context: GraphicsContext, _ size: CGSize, face: ClosedRange<CGFloat>, area: CGRect, avoid: [CGRect],
+        style: FaceMarkup.Style
+    ) {
+        var items: [FaceMarkup.Item] = []
+        // 運勢裡這次沒看的：只畫白色小點，不寫字
+        var plain: [CGPoint] = []
+        switch kind {
+        case .officials:
+            for c in LineFace.Callout.officials {
+                let spots = self.spots(c.part, size)
+                if !spots.isEmpty { items.append(FaceMarkup.Item(spots: spots, text: c.label)) }
             }
-            for box in taken { avoid.append(Obstacle(box: box, weight: 20)) }
-            let text = label(context, name, color: .white)
-            let box = palaceTag(text, for: mark.spots, avoid: avoid, size: size)
-            taken.append(box)
-            lead(context, from: anchor, to: box)
-            paint(context, text, in: box, fill: Theme.markPalace)
-        }
-        // 點最後畫，標籤再怎麼擠都蓋不到點
-        for mark in all {
-            let judged = mark.name != nil
-            for p in mark.spots {
-                dot(context, p, judged ? Theme.markPalace : Color.white, edge: judged ? Color.white : Theme.markShade)
-            }
-        }
-    }
-
-    /// 一宮：沒看的沒有名字。位置由左到右排
-    private struct PalaceMark {
-        let name: String?
-        let spots: [CGPoint]
-    }
-
-    /// 標籤要閃開的地方，疊到一平方點扣 weight 分
-    private struct Obstacle {
-        let box: CGRect
-        let weight: CGFloat
-    }
-
-    /// 眉、眼、鼻、嘴在畫面上的範圍。鼻翼沒有量測點，寬度照兩眼之間的距離估
-    private func featureBoxes(_ size: CGSize) -> [CGRect] {
-        let eyes = marks.eyes.compactMap { bounds(place($0, size)) }
-        var boxes = marks.brows.compactMap { bounds(place($0, size)) } + eyes
-        if let lips = bounds(place(marks.lips, size)) { boxes.append(lips) }
-        let line: [LM] = [.noseRoot, .noseBridge2, .noseTip, .subnasale]
-        if var nose = bounds(line.compactMap { place($0, size) }) {
-            if eyes.count == 2 {
-                let gap = max(eyes[0].minX, eyes[1].minX) - min(eyes[0].maxX, eyes[1].maxX)
-                nose = nose.insetBy(dx: -max(0, gap * 0.8 - nose.width) / 2, dy: 0)
-            }
-            boxes.append(nose)
-        }
-        return boxes
-    }
-
-    /// 標籤放在點旁邊的哪裡：往幾個方向、由近到遠試，挑疊到最少又離點最近的。
-    /// 一左一右的宮跟著左邊那個點，只往上和外側放，不擠到臉中間
-    private func palaceTag(
-        _ text: GraphicsContext.ResolvedText, for spots: [CGPoint], avoid: [Obstacle], size: CGSize
-    ) -> CGRect {
-        let anchor = spots.first ?? .zero
-        let start = tagBox(text, at: anchor, anchor: .center)
-        let up = CGVector(dx: 0, dy: -1), down = CGVector(dx: 0, dy: 1)
-        let left = CGVector(dx: -1, dy: 0), right = CGVector(dx: 1, dy: 0)
-        let upLeft = CGVector(dx: -1, dy: -1), upRight = CGVector(dx: 1, dy: -1)
-        let directions: [CGVector] =
-            spots.count > 1 ? [up, left, upLeft, down] : [up, right, left, upRight, upLeft, down]
-        let area = CGRect(
-            x: Theme.tight, y: top + Theme.tight, width: size.width - Theme.tight * 2,
-            height: size.height - top - bottom - Theme.tight * 2)
-        var best = start
-        var bestCost = CGFloat.greatestFiniteMagnitude
-        for (order, direction) in directions.enumerated() {
-            for step in 0..<8 {
-                let gap = Theme.tight / 2 + CGFloat(step) * Theme.item
-                let reach = Theme.markDot / 2 + gap
-                let dx = direction.dx * (start.width / 2 + reach)
-                let dy = direction.dy * (start.height / 2 + reach)
-                let box = keep(start.offsetBy(dx: dx, dy: dy), inside: area)
-                var cost: CGFloat = gap * 8 + CGFloat(order) * 6
-                for o in avoid { cost += overlap(box, o.box) * o.weight }
-                if cost < bestCost {
-                    bestCost = cost
-                    best = box
+        case .palaces:
+            for x in palaces {
+                guard let part = LineFace.Part(palace: x.id) else { continue }
+                let spots = self.spots(part, size)
+                guard !spots.isEmpty else { continue }
+                if x.status == .unjudged {
+                    plain += spots
+                } else {
+                    items.append(FaceMarkup.Item(spots: spots, text: x.palace.topic))
                 }
             }
+        case .zones:
+            return
         }
-        return best
+        for p in plain { FaceMarkup.dot(context, p, fill: .white, edge: Theme.markShade) }
+        FaceMarkup.drawCallouts(context, items, face: face, area: area, avoid: avoid, style: style)
     }
 
-    private func keep(_ box: CGRect, inside area: CGRect) -> CGRect {
-        let x = min(max(area.minX, box.minX), max(area.minX, area.maxX - box.width))
-        let y = min(max(area.minY, box.minY), max(area.minY, area.maxY - box.height))
-        return CGRect(x: x, y: y, width: box.width, height: box.height)
-    }
-
-    private func overlap(_ a: CGRect, _ b: CGRect) -> CGFloat {
-        let hit = a.intersection(b)
-        return hit.isNull ? 0 : hit.width * hit.height
-    }
-
-    /// 標籤離點有一段距離時，拉一條細線連起來，才看得出是誰的
-    private func lead(_ context: GraphicsContext, from p: CGPoint, to box: CGRect) {
-        let end = CGPoint(x: min(max(p.x, box.minX), box.maxX), y: min(max(p.y, box.minY), box.maxY))
-        guard hypot(end.x - p.x, end.y - p.y) > Theme.markDot else { return }
-        var path = Path()
-        path.move(to: p)
-        path.addLine(to: end)
-        context.stroke(path, with: .color(Theme.markPalace), lineWidth: Theme.hairline)
-    }
-
-    /// 每一宮在畫面上的位置。量不到那個點就不畫
-    private func palaceSpots(_ id: String, _ size: CGSize) -> [CGPoint] {
+    /// 每個部位在畫面上的點，由左到右。量不到那個點就不畫。
+    /// 線描臉（LineFace.Part.sketchSpots）照同樣的規則擺點
+    private func spots(_ part: LineFace.Part, _ size: CGSize) -> [CGPoint] {
         let eyes = marks.eyes.compactMap { bounds(place($0, size)) }
-        switch id {
-        case "ming": return [place(.glabella, size)].compactMap { $0 }
-        case "caibo": return [place(.noseTip, size)].compactMap { $0 }
-        case "jie": return [place(.noseRoot, size)].compactMap { $0 }
-        case "xiongdi":
-            return marks.brows.compactMap { bounds(place($0, size)) }.map { CGPoint(x: $0.midX, y: $0.midY) }
-        case "tianzhai":
+        let found: [CGPoint]
+        switch part {
+        case .browCenter:
+            found = [place(.glabella, size)].compactMap { $0 }
+        case .nose:
+            found = [place(.noseTip, size)].compactMap { $0 }
+        case .noseRoot:
+            found = [place(.noseRoot, size)].compactMap { $0 }
+        case .brow:
+            found = marks.brows.compactMap { bounds(place($0, size)) }.map { CGPoint(x: $0.midX, y: $0.midY) }
+        case .eye:
             // 規則庫只寫「兩隻眼睛」。點放在上眼瞼上方一點，不壓在瞳孔上
-            return eyes.map { CGPoint(x: $0.midX, y: $0.minY - Theme.item) }
-        case "nannv":
-            return eyes.map { CGPoint(x: $0.midX, y: $0.maxY + $0.width * 0.35) }
-        case "qiqie":
+            found = eyes.map { CGPoint(x: $0.midX, y: $0.minY - Theme.item) }
+        case .underEye:
+            found = eyes.map { CGPoint(x: $0.midX, y: $0.maxY + $0.width * 0.35) }
+        case .eyeTail:
             guard eyes.count == 2 else { return [] }
             let middle = (eyes[0].midX + eyes[1].midX) / 2
-            return eyes.map { eye in
+            found = eyes.map { eye in
                 let out = eye.width * 0.35
                 return CGPoint(x: eye.midX < middle ? eye.minX - out : eye.maxX + out, y: eye.midY)
             }
-        case "guanlu":
+        case .forehead:
             guard let g = place(.glabella, size), let top = place(.top, size) else { return [] }
-            return [CGPoint(x: (g.x + top.x) / 2, y: (g.y + top.y) / 2)]
-        case "qianyi":
-            return [place(.templeR, size), place(.templeL, size)].compactMap { $0 }
-        case "nupu":
+            found = [CGPoint(x: (g.x + top.x) / 2, y: (g.y + top.y) / 2)]
+        case .temple:
+            found = [place(.templeR, size), place(.templeL, size)].compactMap { $0 }
+        case .chin:
             guard let chin = place(.chin, size), let nose = place(.subnasale, size) else { return [] }
-            return [CGPoint(x: chin.x + (nose.x - chin.x) * 0.2, y: chin.y + (nose.y - chin.y) * 0.2)]
-        default:
-            return []
+            found = [CGPoint(x: chin.x + (nose.x - chin.x) * 0.2, y: chin.y + (nose.y - chin.y) * 0.2)]
+        case .mouth:
+            if let lips = bounds(place(marks.lips, size)) {
+                found = [CGPoint(x: lips.midX, y: lips.midY)]
+            } else if let r = place(.mouthR, size), let l = place(.mouthL, size) {
+                found = [CGPoint(x: (r.x + l.x) / 2, y: (r.y + l.y) / 2)]
+            } else {
+                found = []
+            }
         }
+        return found.sorted { $0.x < $1.x }
     }
 
     private func bounds(_ points: [CGPoint]) -> CGRect? {
@@ -447,41 +399,5 @@ private struct MarkLayer: View {
             let maxY = points.map(\.y).max()
         else { return nil }
         return CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
-    }
-
-    private func dotBox(_ p: CGPoint) -> CGRect {
-        let r = Theme.markDot / 2
-        return CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)
-    }
-
-    private func dot(_ context: GraphicsContext, _ p: CGPoint, _ color: Color, edge: Color) {
-        let path = Path(ellipseIn: dotBox(p))
-        context.fill(path, with: .color(color))
-        context.stroke(path, with: .color(edge), lineWidth: Theme.hairline)
-    }
-
-    // MARK: 照片上的小標籤：壓一塊底色，照片亮或暗都看得到字
-
-    private func label(_ context: GraphicsContext, _ text: String, color: Color) -> GraphicsContext.ResolvedText {
-        // 固定大小的字型不會再跟著字級放大，上限在 textSize 就算好了
-        context.resolve(Text(text).font(.system(size: textSize, weight: .semibold)).foregroundColor(color))
-    }
-
-    private func tagBox(_ text: GraphicsContext.ResolvedText, at p: CGPoint, anchor: UnitPoint) -> CGRect {
-        let s = text.measure(in: CGSize(width: 200, height: 100))
-        let w = s.width + Theme.item * 2, h = s.height + Theme.tight
-        return CGRect(x: p.x - w * anchor.x, y: p.y - h * anchor.y, width: w, height: h)
-    }
-
-    private func paint(_ context: GraphicsContext, _ text: GraphicsContext.ResolvedText, in box: CGRect, fill: Color) {
-        context.fill(Path(roundedRect: box, cornerRadius: box.height / 2), with: .color(fill))
-        context.draw(text, at: CGPoint(x: box.midX, y: box.midY), anchor: .center)
-    }
-
-    private func tag(
-        _ context: GraphicsContext, _ text: String, at p: CGPoint, anchor: UnitPoint, color: Color, fill: Color
-    ) {
-        let resolved = label(context, text, color: color)
-        paint(context, resolved, in: tagBox(resolved, at: p, anchor: anchor), fill: fill)
     }
 }

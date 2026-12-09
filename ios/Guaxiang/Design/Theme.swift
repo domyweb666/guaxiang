@@ -54,8 +54,6 @@ enum Theme {
     static let markNose = fixed(0x3DDC84)
     static let markMouth = fixed(0xFF6B8A)
     static let markLine = fixed(0xFFB224)
-    /// 壓在 markLine 上的字
-    static let markLineText = fixed(0x2A1A00)
     /// 十二件事裡看得到的那幾件（跟淺色主色同一個朱紅，白字 5.9:1）
     static let markPalace = fixed(0xB33A2B)
     /// 照片上小標籤的深色底
@@ -105,7 +103,6 @@ enum Theme {
     static let markSize: CGFloat = 72
     static let emptyIcon: CGFloat = 64
     static let hairline: CGFloat = 1
-    static let sketchWidth: CGFloat = 180
 
     // MARK: 問古書的對話
 
@@ -490,38 +487,3 @@ struct CheckRow: View {
     }
 }
 
-/// 首頁和範例用的臉部示意圖：一張臉的輪廓，加三段的四條分界線
-struct FaceSketch: View {
-    var body: some View {
-        Canvas { context, size in
-            let w = size.width, h = size.height
-            func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x * w, y: y * h) }
-            var face = Path()
-            face.move(to: p(0.5, 0.07))
-            face.addCurve(to: p(0.86, 0.49), control1: p(0.76, 0.07), control2: p(0.87, 0.26))
-            face.addCurve(to: p(0.5, 0.94), control1: p(0.84, 0.73), control2: p(0.69, 0.93))
-            face.addCurve(to: p(0.14, 0.49), control1: p(0.31, 0.93), control2: p(0.16, 0.73))
-            face.addCurve(to: p(0.5, 0.07), control1: p(0.13, 0.26), control2: p(0.24, 0.07))
-            var features = Path()
-            features.move(to: p(0.31, 0.42))
-            features.addQuadCurve(to: p(0.44, 0.42), control: p(0.38, 0.39))
-            features.move(to: p(0.56, 0.42))
-            features.addQuadCurve(to: p(0.69, 0.42), control: p(0.62, 0.39))
-            features.move(to: p(0.5, 0.45))
-            features.addLine(to: p(0.48, 0.64))
-            features.addQuadCurve(to: p(0.53, 0.64), control: p(0.5, 0.66))
-            features.move(to: p(0.4, 0.76))
-            features.addQuadCurve(to: p(0.6, 0.76), control: p(0.5, 0.8))
-            context.stroke(face, with: .color(Theme.ink), lineWidth: 2)
-            context.stroke(features, with: .color(Theme.ink), style: StrokeStyle(lineWidth: 2, lineCap: .round))
-            for y in [0.2, 0.38, 0.64, 0.93] {
-                var line = Path()
-                line.move(to: p(0.04, y))
-                line.addLine(to: p(0.96, y))
-                context.stroke(line, with: .color(Theme.accent), style: StrokeStyle(lineWidth: 1.4, dash: [4, 4]))
-            }
-        }
-        .aspectRatio(0.9, contentMode: .fit)
-        .accessibilityHidden(true)
-    }
-}
