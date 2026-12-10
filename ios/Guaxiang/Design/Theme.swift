@@ -102,6 +102,27 @@ enum Theme {
     static let barHeight: CGFloat = 10
     static let markSize: CGFloat = 72
     static let emptyIcon: CGFloat = 64
+    /// 掃描前那張線描臉的高度（三段＋五官標籤都放得下）
+    static let sketchHeight: CGFloat = 260
+    /// 成就印章：成就頁的格子、設定頁那一列、上面滑下來那一條、詳細頁
+    static let badge: CGFloat = 72
+    static let badgeSmall: CGFloat = 32
+    static let badgeBanner: CGFloat = 40
+    static let badgeLarge: CGFloat = 120
+    /// 印章裡那圈白線離邊多遠、多粗；還沒拿到的那一圈進度有多粗
+    static let badgeInset: CGFloat = 3
+    static let badgeRing: CGFloat = 1.5
+    static let badgeProgress: CGFloat = 3
+    /// 印章的圓角、字的大小都跟著印章大小走（比例）；拿到的印章歪一點，像蓋上去的
+    static let badgeCornerRatio: CGFloat = 0.16
+    static let badgeTextRatio: CGFloat = 0.5
+    static let badgeTilt: Double = -4
+    static let badgeLineOpacity: Double = 0.55
+    /// 上面滑下來那一條停幾秒
+    static let bannerSeconds: Double = 3.5
+    static let bannerShadow: Double = 0.12
+    /// 長按報告封面的印章要按多久
+    static let sealHold: Double = 0.6
     static let hairline: CGFloat = 1
 
     // MARK: 問古書的對話
@@ -320,6 +341,13 @@ struct Note: View {
             .foregroundStyle(warn ? Theme.bad : Theme.secondary)
             .fixedSize(horizontal: false, vertical: true)
     }
+}
+
+/// 免責聲明：首頁、報告、問古書都用這一份，口氣一致（多米 2026-12-11：「說不要當一回事」）
+enum Disclaimer {
+    static let text = "看看就好，別當真。古書的說法沒人驗證過，別拿它替你或別人做重要決定。"
+    /// 問古書最上面那一條，跟「只根據你的報告回答」排在一起
+    static let short = "看看就好，別當真"
 }
 
 /// 小標籤（實驗）。判讀結果的標籤在 Report/VerdictView.swift

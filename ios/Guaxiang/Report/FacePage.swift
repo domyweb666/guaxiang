@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// 「面相」：標題下一排分段鈕，運勢、五官、三段一次看一區，點了照片跟著亮那一區
+/// 「面相」那一頁封面下面的分區：一排分段鈕，運勢、五官、三段一次看一區，點了照片跟著亮那一區。
+/// 改版 2026-12-11：總覽和面相合成一頁，這裡不再自己捲動，放在 ReportWindow 的 reading 裡
 /// （QC-0009；多米 2026-11-26 選設計 A，參考他截圖的「腿｜推｜拉」）。
 /// 先講好處，再講你的長相；怎麼看的、怎麼算的不寫。原文在小圓鈕，一張卡只有一顆。
 /// 改版 2026-12-09：分段鈕下面不再放大標（導覽列、分段鈕、大標重複三層），
@@ -12,34 +13,25 @@ struct FacePage: View {
     @Binding var section: ReportSection
 
     var body: some View {
-        VStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: Theme.group) {
             Picker("面相分區", selection: $section) {
                 ForEach(ReportSection.onFacePage, id: \.self) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented)
-            .padding(.horizontal, Theme.screenMargin)
-            .padding(.vertical, Theme.item)
-            Page {
-                if model.isSample {
-                    Note("範例報告：數字是假的，不是你的臉。", warn: true)
-                        .padding(.horizontal, Theme.tight)
-                        // 不要緊貼分段鈕
-                        .padding(.top, Theme.item)
-                }
-                if section.locked {
-                    LockedSection(section: section)
-                } else {
-                    switch section {
-                    case .officials: officials
-                    case .santing: santing
-                    default: fortunes
-                    }
+            if section.locked {
+                LockedSection(section: section)
+            } else {
+                switch section {
+                case .officials: officials
+                case .santing: santing
+                default: fortunes
                 }
             }
-            // 換區從最上面看起
-            .id(section)
         }
-        .background(Theme.canvas.ignoresSafeArea())
+        // 成就「翻遍」：自己的報告三區都看過
+        .onChange(of: section, initial: true) { _, s in
+            if !model.isSample, !s.locked { Achievements.mark(AchievementCatalog.Counter.sections, s.rawValue) }
+        }
     }
 
     /// 每一區最上面那一句：這一區看什麼、這次量了幾樣。
@@ -58,8 +50,6 @@ struct FacePage: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Theme.tight)
-        // 不要緊貼分段鈕（範例報告那一行已經留了）
-        .padding(.top, model.isSample ? 0 : Theme.item)
     }
 
     /// 好處：墨色宋體（結論）。朱只留給古書那一段和印章

@@ -200,7 +200,7 @@ struct AskView: View {
 
     /// 免責句：只在對話最上面放一次
     private var disclaimer: some View {
-        Text("只根據你的報告回答・古書的說法沒有人驗證過")
+        Text("只根據你的報告回答・\(Disclaimer.short)")
             .font(.caption)
             .foregroundStyle(Theme.secondary)
             .multilineTextAlignment(.center)

@@ -198,5 +198,6 @@ enum Paywall {
 
     static func noteAsked() {
         UserDefaults.standard.set(questionsAsked + 1, forKey: Storage.Keys.questionsAsked)
+        Achievements.count(AchievementCatalog.Counter.questions)
     }
 }

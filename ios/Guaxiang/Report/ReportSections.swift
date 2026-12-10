@@ -23,6 +23,13 @@ struct ReportSectionView: View {
         }
         .navigationTitle(section.title)
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            switch section {
+            case .cannotSee: Achievements.mark(AchievementCatalog.Counter.unseen)
+            case .diagram: Achievements.mark(AchievementCatalog.Counter.diagram)
+            default: break
+            }
+        }
     }
 
     @ViewBuilder private var content: some View {
