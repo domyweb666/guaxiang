@@ -38,8 +38,8 @@ struct ReportSectionView: View {
         case .others: othersSection
         case .cannotSee: cannotSeeSection
         case .diagram: diagramSection
-        // 這三區在「面相」那一頁
-        case .officials, .santing, .palaces: EmptyView()
+        // 這四區在「面相」那一頁
+        case .officials, .santing, .palaces, .liunian: EmptyView()
         }
     }
 

@@ -4,13 +4,16 @@ import SwiftUI
 /// 改版 2026-12-11：總覽和面相合成一頁，這裡不再自己捲動，放在 ReportWindow 的 reading 裡
 /// （QC-0009；多米 2026-11-26 選設計 A，參考他截圖的「腿｜推｜拉」）。
 /// 先講好處，再講你的長相；怎麼看的、怎麼算的不寫。原文在小圓鈕，一張卡只有一顆。
-/// 改版 2026-12-09：分段鈕下面不再放大標（導覽列、分段鈕、大標重複三層），
-/// 每一區直接從「這一區看什麼、這次量了幾樣」那一句開始；好處改墨色宋體，朱只留給古書。
+/// 改版 2026-12-09：分段鈕下面不再放大標（導覽列、分段鈕、大標重複三層）；好處改墨色宋體，朱只留給古書。
+/// 改版 2026-12-12：拿掉每一區開頭「這一區看什麼、這次量了幾樣」和卡片最下面「所以…算一份」那種解釋句；
+/// 多了「流年」一區：今年和接下來十年走到臉上哪裡（多米：要有流年未來等等命運）。
 struct FacePage: View {
     @EnvironmentObject private var model: AppModel
     let report: Report
     /// 現在看哪一區，照片跟著亮
     @Binding var section: ReportSection
+    /// 流年要幾歲。生日在「設定」分頁改，回到這一頁時重讀
+    @State private var profile = Profile()
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.group) {
@@ -24,6 +27,7 @@ struct FacePage: View {
                 switch section {
                 case .officials: officials
                 case .santing: santing
+                case .liunian: liunian
                 default: fortunes
                 }
             }
@@ -31,25 +35,22 @@ struct FacePage: View {
         // 成就「翻遍」：自己的報告三區都看過
         .onChange(of: section, initial: true) { _, s in
             if !model.isSample, !s.locked { Achievements.mark(AchievementCatalog.Counter.sections, s.rawValue) }
+            if s == .liunian { reloadProfile() }
+        }
+        .onAppear(perform: reloadProfile)
+    }
+
+    /// 一句話後面跟著古書原文的小圓鈕
+    private func withNote(_ text: some View, subject: String, note: @escaping () -> BookNote?) -> some View {
+        HStack(alignment: .top, spacing: Theme.tight) {
+            text
+            InfoButton(subject: subject, note: note)
+            Spacer(minLength: 0)
         }
     }
 
-    /// 每一區最上面那一句：這一區看什麼、這次量了幾樣。
-    /// 這一區的古書原文那顆小圓鈕沒有別的地方放時（note 不是 nil），就跟在這一句後面
-    private func intro(_ text: String, subject: String, note: (() -> BookNote?)?) -> some View {
-        HStack(alignment: .top, spacing: Theme.tight) {
-            Text(text)
-                .font(.footnote)
-                .foregroundStyle(Theme.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                // 畫面上拿掉了大標（不重複三層），旁白照樣有這一區的標題可以跳（多米 12/09）
-                .accessibilityLabel("\(subject)。\(text)")
-                .accessibilityAddTraits(.isHeader)
-            if let note { InfoButton(subject: subject, note: note) }
-            Spacer(minLength: 0)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, Theme.tight)
+    private func reloadProfile() {
+        profile = Storage.shared.load(Profile.self, from: .profile) ?? Profile()
     }
 
     /// 好處：墨色宋體（結論）。朱只留給古書那一段和印章
@@ -68,7 +69,6 @@ struct FacePage: View {
 
     private var fortunes: some View {
         Group {
-            intro(report.fortunesIntro, subject: ReportSection.palaces.title, note: { report.fortunesNote })
             Card {
                 ForEach(Array(report.fortunes.enumerated()), id: \.element.id) { i, x in
                     CardBlock(divider: i > 0) {
@@ -90,29 +90,25 @@ struct FacePage: View {
 
     private var officials: some View {
         Group {
-            // 有好處時，五官原文的小圓鈕跟在好處後面；沒有好處就跟在最上面那一句後面，不弄丟
-            intro(report.officialsIntro, subject: ReportSection.officials.title, note: officialsNoteOnIntro)
-            if let names = report.goodOfficials {
-                VStack(alignment: .leading, spacing: Theme.tight) {
-                    HStack(alignment: .top, spacing: Theme.tight) {
-                        good(report.rules.wuxing.guanGood)
-                        InfoButton(subject: ReportSection.officials.title) { report.officialsNote }
-                        Spacer(minLength: 0)
+            // 五官原文的小圓鈕跟在好處後面；沒有好處就跟在古書那句後面，不弄丟
+            VStack(alignment: .leading, spacing: Theme.tight) {
+                if let names = report.goodOfficials {
+                    withNote(good(report.rules.wuxing.guanGood), subject: ReportSection.officials.title) {
+                        report.officialsNote
                     }
                     Text("你的\(names)，長成古書寫的樣子。").fixedSize(horizontal: false, vertical: true)
+                } else {
+                    withNote(
+                        Text(report.rules.wuxing.guan).fixedSize(horizontal: false, vertical: true),
+                        subject: ReportSection.officials.title
+                    ) { report.officialsNote }
                 }
-                .padding(.horizontal, Theme.tight)
             }
+            .padding(.horizontal, Theme.tight)
             // 圖例放一次，在第一張卡上面
             if hasRuler { RulerLegend().padding(.horizontal, Theme.tight) }
             ForEach(report.shownOfficials) { x in officialCard(x) }
         }
-    }
-
-    /// 沒有好處那一行時，五官原文的小圓鈕放在最上面那一句後面
-    private var officialsNoteOnIntro: (() -> BookNote?)? {
-        guard report.goodOfficials == nil else { return nil }
-        return { report.officialsNote }
     }
 
     /// 這一區有沒有任何一條畫了尺
@@ -139,14 +135,6 @@ struct FacePage: View {
                 // 古書說這一官管什麼
                 if let means = x.official.means { Text(means).fixedSize(horizontal: false, vertical: true) }
                 ForEach(Array(x.rows.enumerated()), id: \.offset) { _, row in rowLine(row) }
-                // 五官那句好處，這一官算不算
-                if let verdict = x.verdictLine(report.rules.wuxing.guanGood) {
-                    Text(verdict)
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(Theme.ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.top, Theme.tight)
-                }
             }
         }
     }
@@ -181,11 +169,17 @@ struct FacePage: View {
 
     private var santing: some View {
         Group {
-            intro(report.santingIntro, subject: ReportSection.santing.title, note: { report.santingNote })
             Card {
                 CardBlock(divider: false) {
-                    if let head = report.santingGood { good(head) }
-                    Text(report.santingFront).fixedSize(horizontal: false, vertical: true)
+                    if let head = report.santingGood {
+                        withNote(good(head), subject: ReportSection.santing.title) { report.santingNote }
+                        Text(report.santingFront).fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        withNote(
+                            Text(report.santingFront).fixedSize(horizontal: false, vertical: true),
+                            subject: ReportSection.santing.title
+                        ) { report.santingNote }
+                    }
                 }
                 if let segments = report.segments, report.santingRule != nil {
                     CardBlock { ForEach(segments) { s in segmentLine(s, longest: s.k == report.longestSegment?.k) } }
@@ -209,5 +203,46 @@ struct FacePage: View {
             .accessibilityHidden(true)
         }
         .padding(.vertical, Theme.tight / 2)
+    }
+
+    // MARK: 流年
+
+    /// 範例報告用固定的年紀排；自己的報告看「設定」裡填的生日
+    private var liunianAge: Int? { model.isSample ? LiunianPlan.sampleAge : profile.currentAge() }
+
+    @ViewBuilder private var liunian: some View {
+        let year = Calendar(identifier: .gregorian).component(.year, from: Date())
+        if let stops = LiunianPlan.stops(report: report, age: liunianAge, year: year), let now = stops.first {
+            Card {
+                CardBlock(divider: false) {
+                    Text("今年・\(now.ageText)").font(.subheadline).foregroundStyle(Theme.secondary)
+                    good(now.place)
+                    Text(now.line).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            SectionTitle("接下來十年")
+            Card {
+                ForEach(Array(stops.dropFirst().enumerated()), id: \.element.id) { i, s in
+                    CardBlock(divider: i > 0) {
+                        HStack(alignment: .firstTextBaseline, spacing: Theme.item) {
+                            Text(s.yearText).font(.headline).monospacedDigit()
+                            Text(s.ageText).font(.footnote).foregroundStyle(Theme.secondary)
+                            Spacer(minLength: 0)
+                        }
+                        Text(s.place).font(.subheadline.weight(.semibold))
+                        Text(s.line).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            Note("古書看流年還要看氣色，這裡只看形狀。")
+            if model.isSample { Note("範例用 \(LiunianPlan.sampleAge) 歲來排。") }
+        } else {
+            Card {
+                CardBlock(divider: false) {
+                    Text("填了生日，就能看今年和接下來十年走到臉上哪裡。").fixedSize(horizontal: false, vertical: true)
+                    Note("在下面的「設定」分頁填。生日只留在這支手機。")
+                }
+            }
+        }
     }
 }

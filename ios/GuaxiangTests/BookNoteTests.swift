@@ -147,8 +147,8 @@ final class BookNoteTests: XCTestCase {
             texts += report.officials.flatMap { $0.rows.map(\.front) }
             texts += report.officials.compactMap(\.why)
             texts += [report.santingGood, report.santingFront, report.shapeName, report.shapeGood].compactMap { $0 }
-            texts += [report.fortunesIntro, report.officialsIntro, report.santingIntro]
-            texts += report.officials.compactMap { $0.verdictLine(rules.wuxing.guanGood) }
+            texts.append(LiunianPlan.line(nil, report: report, when: "今年"))
+            for row in rules.liunian.table { texts.append(LiunianPlan.line(row, report: report, when: "這幾年")) }
             texts += report.wuxing?.relation?.plain ?? []
         }
         for o in rules.officials {
@@ -175,19 +175,20 @@ final class BookNoteTests: XCTestCase {
         XCTAssertEqual([Status.pass, .fail, .edge, .unjudged].map(\.word), ["相符", "不同", "在交界上", "沒看"])
     }
 
-    /// 每一條都講滿三件事：古書說什麼、你怎樣、這句算不算。「這次先不說」不准再出現（多米 11/28）
+    /// 每一條都講古書說什麼、你怎樣；不再有「這一條對上了」「這句好處算在你身上」這種解釋句（多米 12/10）。
+    /// 「這次先不說」不准再出現（多米 11/28）
     func testEveryLineSaysWhatItMeans() throws {
         let rules = try loadRules()
+        let explaining = ["算在你身上", "對上了", "沒對上", "算一份", "半份", "不算在內", "這一區看", "這次量了"]
         for g in rules.palaces where g.measure != nil && g.measure?.type == nil {
             let say = try XCTUnwrap(g.say, g.topic)
             for text in [say.pass, say.fail, say.edge] {
                 XCTAssertTrue(text.hasPrefix("古書說"), "\(g.topic)：「\(text)」")
+                XCTAssertTrue(text.contains("你的"), "\(g.topic)：「\(text)」")
                 XCTAssertFalse(text.contains("這次先不說"), "\(g.topic)：「\(text)」")
                 XCTAssertTrue(text.contains(say.good.components(separatedBy: "，").first ?? say.good), "\(g.topic)：「\(text)」")
+                for word in explaining { XCTAssertFalse(text.contains(word), "\(g.topic)：「\(text)」有「\(word)」") }
             }
-            XCTAssertTrue(say.pass.contains("算在你身上"), g.topic)
-            XCTAssertTrue(say.fail.contains("不算在你身上"), g.topic)
-            XCTAssertTrue(say.edge.contains("只算一半"), g.topic)
         }
         for o in rules.officials {
             XCTAssertFalse((o.means ?? "").isEmpty, "\(o.plain) 沒有 means")
@@ -200,17 +201,14 @@ final class BookNoteTests: XCTestCase {
             var texts = report.fortunes.map(\.front) + [report.santingFront]
             for x in report.shownOfficials {
                 for row in x.rows where row.status != .unjudged {
-                    XCTAssertTrue(row.front.hasPrefix(row.condition.book ?? "-"), row.front)
+                    XCTAssertTrue(row.front.contains("你的"), row.front)
                     texts.append(row.front)
                 }
-                let verdict = x.verdictLine(rules.wuxing.guanGood)
-                XCTAssertEqual(verdict == nil, x.status == .unjudged, x.official.plain)
-                if let verdict {
-                    XCTAssertTrue(verdict.contains(rules.wuxing.guanGood), verdict)
-                    texts.append(verdict)
-                }
             }
-            for text in texts { XCTAssertFalse(text.contains("這次先不說"), text) }
+            for text in texts {
+                XCTAssertFalse(text.contains("這次先不說"), text)
+                for word in explaining { XCTAssertFalse(text.contains(word), "「\(text)」有「\(word)」") }
+            }
         }
     }
 
@@ -219,7 +217,6 @@ final class BookNoteTests: XCTestCase {
         let rules = try loadRules()
         var texts = rules.palaces.compactMap(\.say?.fail)
         for report in reports(rules) {
-            texts += report.shownOfficials.filter { $0.status == .fail }.compactMap { $0.verdictLine(rules.wuxing.guanGood) }
             texts += report.shownOfficials.flatMap { $0.rows.filter { $0.status == .fail }.map(\.front) }
         }
         XCTAssertFalse(texts.isEmpty)
@@ -227,28 +224,6 @@ final class BookNoteTests: XCTestCase {
             for word in ["不好", "壞", "很差", "辛苦", "大部分人", "一般人", "普通"] {
                 XCTAssertFalse(text.contains(word), "「\(text)」有「\(word)」")
             }
-        }
-    }
-
-    /// 每一區最上面：這一區看什麼、這次量了幾樣，數字跟著資料走
-    func testSectionIntrosCountFromData() throws {
-        let rules = try loadRules()
-        let all = reports(rules)
-        XCTAssertTrue(all[0].officialsIntro.hasPrefix("這一區看眉毛、眼睛、鼻子、嘴巴 4 樣，這次量了 4 樣。"))
-        XCTAssertTrue(all[0].officialsIntro.hasSuffix(rules.wuxing.guan))
-        XCTAssertTrue(all[0].fortunesIntro.contains("錢財、整體運勢、兄弟朋友 3 件，這次量了 3 件"))
-        XCTAssertTrue(all[0].santingIntro.hasSuffix("這次量了 3 段。"))
-        // 沒拉髮際線
-        XCTAssertTrue(all[2].santingIntro.hasSuffix("這次沒量到。"))
-        // 勾了紋眉和鼻子動過：眉毛、鼻子沒看；運勢三件都沒看
-        XCTAssertTrue(all[3].officialsIntro.contains("這次量了 2 樣"), all[3].officialsIntro)
-        XCTAssertTrue(all[3].fortunesIntro.contains("這次量了 0 件"), all[3].fortunesIntro)
-        for report in all {
-            let seen = report.shownOfficials.filter { $0.status != .unjudged }.count
-            XCTAssertTrue(report.officialsIntro.contains("這次量了 \(seen) 樣"), report.officialsIntro)
-            let fortunes = report.fortunes.filter { $0.status != .unjudged }.count
-            XCTAssertTrue(report.fortunesIntro.contains("這次量了 \(fortunes) 件"), report.fortunesIntro)
-            for text in [report.officialsIntro, report.fortunesIntro, report.santingIntro] { clean(text, "區的開頭") }
         }
     }
 

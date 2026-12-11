@@ -52,6 +52,25 @@ final class AskChat: ObservableObject {
         run(entry.id)
     }
 
+    /// 常問的那幾題直接從報告回答：不連網、不算題數、不用先同意。答得了就放進對話、回 true；
+    /// 答不了回 false，畫面照舊走問 AI 的流程（要同意那一步不能跳過）
+    func answerLocally(_ text: String) -> Bool {
+        guard !busy else { return false }
+        let profile = (storage.load(Profile.self, from: .profile) ?? Profile()).forAsk()
+        guard LocalAnswer.covers(text, report: report, hasAge: profile.age != nil) else { return false }
+        let pack = Pack.build(report, profile: profile)
+        let year = Calendar(identifier: .gregorian).component(.year, from: Date())
+        guard let reply = LocalAnswer.reply(text, report: report, pack: pack, age: profile.age, year: year) else {
+            return false
+        }
+        var entry = ChatEntry(q: text, a: reply.answer, pack: pack, t: Date())
+        entry.kind = reply.kind
+        entry.local = true
+        entries.append(entry)
+        save()
+        return true
+    }
+
     func retry(_ id: UUID) {
         guard !busy, let i = index(id) else { return }
         entries[i].error = nil

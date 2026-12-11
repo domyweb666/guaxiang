@@ -192,10 +192,37 @@ struct AskView: View {
                     .foregroundStyle(Theme.secondary)
             }
             .multilineTextAlignment(.center)
+            abilities
             disclaimer
             if !ready { notReady }
         }
         .padding(.vertical, Theme.group)
+    }
+
+    /// AI 能幫你做什麼、不做什麼（改版 2026-12-12，多米：放入 AI，看看能幹嘛）。
+    /// 只講這個 app 真的做得到的：回答都照你的報告和古書條文，不另外編
+    private var abilities: some View {
+        Card {
+            CardBlock(divider: false) {
+                Text("可以這樣用").font(.headline)
+                ForEach(AskAbility.can, id: \.self) { line in bullet(line) }
+            }
+            CardBlock {
+                Text("這些不回答").font(.headline)
+                ForEach(AskAbility.cannot, id: \.self) { line in bullet(line) }
+            }
+            CardBlock {
+                Note(AskAbility.quick)
+            }
+        }
+    }
+
+    private func bullet(_ text: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Theme.item) {
+            Text("・").accessibilityHidden(true)
+            Text(text).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
     }
 
     /// 免責句：只在對話最上面放一次
@@ -213,7 +240,7 @@ struct AskView: View {
 
     private var notReady: some View {
         VStack(spacing: Theme.tight) {
-            Note("問古書還沒開通，現在還不能問。", warn: true)
+            Note("問古書還沒開通，自己打的題目現在還不能問。下面小籤的常問問題可以直接看。", warn: true)
             #if DEVTOOLS
                 Note("開發測試：到設定 → 開發工具，連電腦的 Claude CLI 或貼金鑰。")
             #endif
@@ -352,6 +379,8 @@ struct AskView: View {
         guard !text.isEmpty, !chat.busy else { return }
         question = ""
         typing = false
+        // 常問的那幾題直接從報告回答，不連網，所以不用先同意
+        if chat.answerLocally(text) { return }
         start(.ask(text))
     }
 
@@ -406,6 +435,23 @@ enum AskSheet: Identifiable {
         case .profile: return "profile"
         }
     }
+}
+
+/// 問古書開頭那張「可以這樣用」的字
+enum AskAbility {
+    static let can = [
+        "報告裡哪一句看不懂，叫它用白話再講一次",
+        "問某一項古書原文怎麼寫、出自哪本書",
+        "把兩項放在一起問，例如五官和三段",
+        "填了生日，問今年和接下來幾年走到臉上哪裡"
+    ]
+    static let cannot = [
+        "身體、壽命、意外",
+        "哪一天適合做什麼",
+        "別人的臉、照片裡的人"
+    ]
+    static let quick = "下面小籤是常問的問題，點了直接從你的報告回答，不連網、不算題數。"
+    static let localNote = "直接從你的報告回答，沒有連網，不算題數。"
 }
 
 /// Theme 還沒有的值，先放這裡（請主對話考慮搬進 Theme）
@@ -491,6 +537,7 @@ private struct ChatRow: View, Equatable {
                     }
                 }
             }
+            if entry.local == true { Note(AskAbility.localNote) }
             if needsBirthday(reply) {
                 Button("去填生日", action: fillBirthday).buttonStyle(.ghost)
                 Note("流年要知道幾歲才對得上。生日只留在手機，傳出去的只有年紀。")

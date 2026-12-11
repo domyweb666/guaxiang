@@ -226,7 +226,7 @@ extension Evidence {
 
 /// 建議問題：固定清單，照這份報告挑，不讓 AI 產生。跑題的時候給的也是這一份
 enum AskSuggestions {
-    private static let byTopic: [String: String] = [
+    static let byTopic: [String: String] = [
         "錢財": "古書怎麼看我的財運？",
         "工作": "工作事業那一項，古書看臉上哪裡？",
         "感情": "感情方面古書怎麼說？",
@@ -236,12 +236,12 @@ enum AskSuggestions {
         "整體": "整體運勢那一項，古書怎麼說？"
     ]
 
-    private static let liunian = "我今年運勢怎樣？"
-    private static let guan = "我的五官，哪幾項跟古書寫的相符？"
-    private static let santing = "我的臉三段長短，古書怎麼說？"
-    private static let unseen = "這次有哪些沒看？為什麼？"
+    static let liunian = "我今年運勢怎樣？"
+    static let guan = "我的五官，哪幾項跟古書寫的相符？"
+    static let santing = "我的臉三段長短，古書怎麼說？"
+    static let unseen = "這次有哪些沒看？為什麼？"
 
-    private static func host(_ host: String) -> String {
+    static func host(_ host: String) -> String {
         "我是\(host)形人是什麼意思？"
     }
 
@@ -271,7 +271,7 @@ enum AskSuggestions {
     // MARK: 追問
 
     /// 十二宮的 topic（rules.json）對到上面 byTopic 的哪幾題
-    private static let palaceTopics: [String: [String]] = [
+    static let palaceTopics: [String: [String]] = [
         "錢財": ["錢財"], "感情婚姻": ["感情"], "工作事業": ["工作"], "整體運勢": ["整體"], "整體格局": ["整體"],
         "子女": ["家人"], "兄弟朋友": ["朋友", "家人"], "出外搬家": ["搬家出國"]
     ]

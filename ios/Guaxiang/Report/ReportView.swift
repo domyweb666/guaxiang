@@ -2,10 +2,10 @@ import SwiftUI
 
 /// 報告的每一區。運勢、五官、三段是「面相」那一頁的分段鈕，其他從那一頁往右推入
 enum ReportSection: String, Hashable, CaseIterable {
-    case wuxing, officials, santing, palaces, others, cannotSee, diagram
+    case wuxing, officials, santing, palaces, liunian, others, cannotSee, diagram
 
     /// 「面相」那一頁由上到下
-    static let onFacePage: [ReportSection] = [.palaces, .officials, .santing]
+    static let onFacePage: [ReportSection] = [.palaces, .officials, .santing, .liunian]
 
     var title: String {
         switch self {
@@ -13,6 +13,7 @@ enum ReportSection: String, Hashable, CaseIterable {
         case .officials: return "五官"
         case .santing: return "三段"
         case .palaces: return "運勢"
+        case .liunian: return "流年"
         case .others: return "其他古書說法"
         case .cannotSee: return "這次沒看的"
         case .diagram: return "標註圖"
@@ -57,7 +58,7 @@ struct ReportView: View {
 
     init(report: Report, openAt: ReportSection? = nil) {
         self.report = report
-        // 指定了運勢、五官、三段的哪一區：分段鈕先停在那一區
+        // 指定了運勢、五官、三段、流年的哪一區：分段鈕先停在那一區
         if let openAt, ReportSection.onFacePage.contains(openAt) {
             _section = State(initialValue: openAt)
         }

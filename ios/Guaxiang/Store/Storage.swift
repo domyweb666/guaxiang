@@ -97,6 +97,8 @@ struct ChatEntry: Codable, Identifiable, Equatable {
     var kind: AskReply.Kind?
     /// 沒問成的原因。問題留著，可以重試
     var error: String?
+    /// 常問的那幾題直接從報告回答的（沒有連網、不算題數）。舊版存的沒有這一格
+    var local: Bool?
 
     /// 整理過、可以顯示的回答。還在等、沒問成的是 nil
     var reply: AskReply? {
