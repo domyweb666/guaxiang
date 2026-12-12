@@ -25,6 +25,8 @@ struct SettingsView: View {
     @State private var showPaywall = false
     @State private var toast: String?
     @State private var filled = 0
+    /// 放在報告視窗的「設定」分頁裡（多米 2026-12-11：「設定放進來」）：外面已經有導覽，不再包一層，也不放「完成」
+    var embedded = false
 
     private let config = VeggieConfig.app
 
@@ -36,127 +38,147 @@ struct SettingsView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            Page {
-                PageTitle(title: "設定", pushed: true)
-                group("關於你") {
-                    NavigationLink {
-                        Deferred { ProfileView() }
-                    } label: {
-                        VeggieRow(
-                            icon: "person", title: "簡介", value: filled == 0 ? "還沒填" : "填了 \(filled) 項", accessory: .push)
-                    }
+        if embedded {
+            content
+        } else {
+            NavigationStack {
+                content.toolbar {
+                    ToolbarItem(placement: .topBarTrailing) { Button("完成") { dismiss() }.fontWeight(.semibold) }
                 }
+            }
+        }
+    }
 
-                group(nil) {
-                    NavigationLink {
-                        PrivacyNoteView()
-                    } label: {
-                        VeggieRow(icon: "lock", title: "你的資料去了哪裡", accessory: .push)
-                    }
+    private var content: some View {
+        Page {
+            if !embedded { PageTitle(title: "設定", pushed: true) }
+            // 成就放最上面一區（照豆鍵的做法，多米 2026-12-11：「加上成就」）
+            group(nil) {
+                NavigationLink {
+                    AchievementsView()
+                } label: {
+                    AchievementsRow()
                 }
+            }
 
-                group(VeggieText.general) {
-                    Menu {
-                        Picker(VeggieText.appearance, selection: $appearance) {
-                            ForEach(Appearance.allCases) { Text($0.title).tag($0.rawValue) }
-                        }
-                    } label: {
-                        VeggieRow(
-                            icon: "circle.lefthalf.filled", title: VeggieText.appearance,
-                            value: (Appearance(rawValue: appearance) ?? .system).title)
+            group("關於你") {
+                NavigationLink {
+                    Deferred { ProfileView() }
+                } label: {
+                    VeggieRow(
+                        icon: "person", title: "簡介", value: filled == 0 ? "還沒填" : "填了 \(filled) 項", accessory: .push)
+                }
+            }
+
+            group(nil) {
+                NavigationLink {
+                    PrivacyNoteView()
+                } label: {
+                    VeggieRow(icon: "lock", title: "你的資料去了哪裡", accessory: .push)
+                }
+            }
+
+            group(VeggieText.general) {
+                Menu {
+                    Picker(VeggieText.appearance, selection: $appearance) {
+                        ForEach(Appearance.allCases) { Text($0.title).tag($0.rawValue) }
+                    }
+                } label: {
+                    VeggieRow(
+                        icon: "circle.lefthalf.filled", title: VeggieText.appearance,
+                        value: (Appearance(rawValue: appearance) ?? .system).title)
+                }
+                divider
+                VeggieToggleRow(icon: "iphone.radiowaves.left.and.right", title: VeggieText.haptics, isOn: $haptics)
+            }
+
+            group(VeggieText.data) {
+                if let saved = model.saved {
+                    ShareLink(item: exportJSON(saved.measurement), preview: SharePreview("瓜相量測數字")) {
+                        VeggieRow(icon: "square.and.arrow.up", title: VeggieText.exportData, value: "只有數字")
                     }
                     divider
-                    VeggieToggleRow(icon: "iphone.radiowaves.left.and.right", title: VeggieText.haptics, isOn: $haptics)
                 }
+                Button {
+                    confirmErase = true
+                } label: {
+                    VeggieRow(icon: "trash", title: VeggieText.eraseAll, destructive: true)
+                }
+            }
 
-                group(VeggieText.data) {
-                    if let saved = model.saved {
-                        ShareLink(item: exportJSON(saved.measurement), preview: SharePreview("瓜相量測數字")) {
-                            VeggieRow(icon: "square.and.arrow.up", title: VeggieText.exportData, value: "只有數字")
-                        }
-                        divider
-                    }
+            if Paywall.enforced {
+                group(VeggieText.purchase) {
                     Button {
-                        confirmErase = true
+                        showPaywall = true
                     } label: {
-                        VeggieRow(icon: "trash", title: VeggieText.eraseAll, destructive: true)
+                        VeggieRow(icon: "book.closed", title: "完整版", accessory: .push)
+                    }
+                    divider
+                    Button {
+                        // 第 8 步接 StoreKit 時從這裡接（Store/Storage.swift 的 Paywall）
+                    } label: {
+                        VeggieRow(icon: "arrow.clockwise", title: VeggieText.restore)
                     }
                 }
+            }
 
-                if Paywall.enforced {
-                    group(VeggieText.purchase) {
-                        Button {
-                            showPaywall = true
-                        } label: {
-                            VeggieRow(icon: "book.closed", title: "完整版", accessory: .push)
-                        }
-                        divider
-                        Button {
-                            // 第 8 步接 StoreKit 時從這裡接（Store/Storage.swift 的 Paywall）
-                        } label: {
-                            VeggieRow(icon: "arrow.clockwise", title: VeggieText.restore)
-                        }
-                    }
+            group(VeggieText.support) {
+                ShareLink(item: config.shareText) {
+                    VeggieRow(icon: "square.and.arrow.up", title: VeggieText.share)
                 }
+            }
 
-                group(VeggieText.support) {
-                    ShareLink(item: config.shareText) {
-                        VeggieRow(icon: "square.and.arrow.up", title: VeggieText.share)
-                    }
+            group(VeggieText.about) {
+                NavigationLink {
+                    VeggieFamilyView(config: config)
+                } label: {
+                    VeggieRow(icon: "leaf", title: VeggieText.family, accessory: .push)
                 }
+            }
 
-                group(VeggieText.about) {
+            #if DEVTOOLS
+                group("開發工具（上架前會拿掉）") {
                     NavigationLink {
-                        VeggieFamilyView(config: config)
+                        Deferred { DevToolsView() }
                     } label: {
-                        VeggieRow(icon: "leaf", title: VeggieText.family, accessory: .push)
+                        VeggieRow(icon: "wrench.and.screwdriver", title: "範例報告、連電腦、金鑰", accessory: .push)
                     }
                 }
+            #endif
 
-                #if DEVTOOLS
-                    group("開發工具（上架前會拿掉）") {
-                        NavigationLink {
-                            Deferred { DevToolsView() }
-                        } label: {
-                            VeggieRow(icon: "wrench.and.screwdriver", title: "範例報告、連電腦、金鑰", accessory: .push)
-                        }
-                    }
-                #endif
-
-                VeggieFooter(config: config, logo: Image("Logo")) { toast = $0 }
-                    .padding(.top, Theme.footerTop - Theme.section - Theme.group)
-                if let toast { Note(toast).frame(maxWidth: .infinity) }
-            }
-            .buttonStyle(.plain)
-            .veggieStyle(style)
-            // 從簡介頁回來也會叫到
-            .onAppear { filled = Storage.shared.load(Profile.self, from: .profile)?.filledCount ?? 0 }
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) { Button("完成") { dismiss() }.fontWeight(.semibold) }
-            }
-            .onChange(of: appearance) { _, value in (Appearance(rawValue: value) ?? .system).apply() }
-            // 清除問兩次，兩次的按鈕字不同（準則 3-3、5-26）。購買紀錄不動
-            .confirmationDialog(
-                model.saved == nil
-                    ? "要清除報告、照片、簡介和問答紀錄嗎？"
-                    : "要清除報告、照片、簡介和問答紀錄嗎？想留數字的話，先用上面的「匯出資料」。",
-                isPresented: $confirmErase, titleVisibility: .visible
-            ) {
-                Button("繼續清除", role: .destructive) { confirmEraseAgain = true }
-            }
-            .alert("清掉就救不回來", isPresented: $confirmEraseAgain) {
-                Button("永久刪除", role: .destructive) {
-                    model.eraseAll()
-                    dismiss()
-                }
-                Button("先不用", role: .cancel) {}
-            } message: {
-                Text("手機裡的報告、照片、簡介和問答紀錄會全部刪掉，app 回到第一次打開的樣子。已經買的完整版不受影響。")
-            }
-            .sheet(isPresented: $showPaywall) { PaywallView() }
+            VeggieFooter(config: config, logo: Image("Logo")) { toast = $0 }
+                .padding(.top, Theme.footerTop - Theme.section - Theme.group)
+            if let toast { Note(toast).frame(maxWidth: .infinity) }
         }
+        .buttonStyle(.plain)
+        .veggieStyle(style)
+        // 從簡介頁回來也會叫到
+        .onAppear {
+            filled = Storage.shared.load(Profile.self, from: .profile)?.filledCount ?? 0
+            if filled > 0 { Achievements.mark(AchievementCatalog.Counter.profile) }
+        }
+        .navigationBarTitleDisplayMode(.inline)
+        .onChange(of: appearance) { _, value in (Appearance(rawValue: value) ?? .system).apply() }
+        // 清除問兩次，兩次的按鈕字不同（準則 3-3、5-26）。購買紀錄不動
+        .confirmationDialog(
+            model.saved == nil
+                ? "要清除報告、照片、簡介和問答紀錄嗎？"
+                : "要清除報告、照片、簡介和問答紀錄嗎？想留數字的話，先用上面的「匯出資料」。",
+            isPresented: $confirmErase, titleVisibility: .visible
+        ) {
+            Button("繼續清除", role: .destructive) { confirmEraseAgain = true }
+        }
+        .alert("清掉就救不回來", isPresented: $confirmEraseAgain) {
+            Button("永久刪除", role: .destructive) {
+                model.eraseAll()
+                // 在報告視窗裡的話，eraseAll 會自己離開報告
+                if !embedded { dismiss() }
+            }
+            Button("先不用", role: .cancel) {}
+        } message: {
+            Text("手機裡的報告、照片、簡介、問答紀錄和拿到的印章會全部刪掉，app 回到第一次打開的樣子。已經買的完整版不受影響。")
+        }
+        .sheet(isPresented: $showPaywall) { PaywallView() }
     }
 
     private var divider: some View {

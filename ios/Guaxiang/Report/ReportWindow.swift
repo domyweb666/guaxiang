@@ -1,17 +1,16 @@
 import SwiftUI
 import UIKit
 
-/// 視窗底部的分頁列。只放這份報告的東西：總覽、面相、問古書
-/// （改版第 3 項，多米 2026-12-09：拿掉「設定」分頁，設定只留首頁右上那顆）
+/// 視窗底部的分頁列：面相、問古書、設定。
+/// 多米 2026-12-11：「綜覽和面相合在一起，設定放進來」。總覽的封面和面相的分區合成一頁「面相」，設定回到分頁列
 enum ReportTab: String, Hashable, CaseIterable {
-    case overview, face, ask
+    case face, ask, settings
 }
 
 /// 報告下方的懸浮視窗：系統的分頁列，一頁一個導覽。
 /// 這裡面的提示和推入頁都掛在視窗自己身上；掛在報告頁會被視窗擋住、跳不出來
 struct ReportWindow: View {
     @EnvironmentObject private var model: AppModel
-    @Environment(\.dynamicTypeSize) private var typeSize
     let report: Report
     @Binding var tab: ReportTab
     /// 「面相」那一頁現在看哪一區，照片跟著亮
@@ -23,15 +22,15 @@ struct ReportWindow: View {
 
     var body: some View {
         TabView(selection: selection) {
-            stack(model.isSample ? "範例報告" : "你的報告", path: $path) { overview }
-                .tabItem { Label("總覽", systemImage: "doc.text") }
-                .tag(ReportTab.overview)
-            stack("面相") { FacePage(report: report, section: $section) }
+            stack(model.isSample ? "範例報告" : "你的報告", path: $path) { reading }
                 .tabItem { Label("面相", systemImage: "face.smiling") }
                 .tag(ReportTab.face)
             stack("問古書") { ask }
                 .tabItem { Label("問古書", systemImage: "book.closed") }
                 .tag(ReportTab.ask)
+            stack("設定") { SettingsView(embedded: true) }
+                .tabItem { Label("設定", systemImage: "gearshape") }
+                .tag(ReportTab.settings)
         }
         .tint(Theme.accent)
         .background(Theme.canvas.ignoresSafeArea())
@@ -48,15 +47,15 @@ struct ReportWindow: View {
         }
     }
 
-    /// 視窗裡有上一頁可以回：總覽往右推入了一頁
-    private var holdsBack: Bool { tab == .overview && !path.isEmpty }
+    /// 視窗裡有上一頁可以回：面相那一頁往右推入了一頁
+    private var holdsBack: Bool { tab == .face && !path.isEmpty }
 
-    /// 再按一次總覽：推入的頁面退回來
+    /// 再按一次面相：推入的頁面退回來
     private var selection: Binding<ReportTab> {
         Binding(
             get: { tab },
             set: { next in
-                if next == tab, next == .overview { path = [] }
+                if next == tab, next == .face { path = [] }
                 tab = next
             })
     }
@@ -134,15 +133,18 @@ struct ReportWindow: View {
         }
     }
 
-    // MARK: 總覽：你的相書（改版 B，多米 2026-12-09）。封面放臉形結論，下面是目錄，點一條看那一區
+    // MARK: 面相：封面、分區（運勢｜五官｜三段）、其他
 
-    private var overview: some View {
+    /// 原本「總覽」和「面相」兩頁合成這一頁（多米 2026-12-11）。封面放臉形結論，下面直接接分區，最後是其他古書說法和附錄
+    private var reading: some View {
         Page {
             cover.padding(.top, Theme.item)
             if !report.measurement.gaps.isEmpty { gaps }
-            tocHeader
+            FacePage(report: report, section: $section)
+                .padding(.top, Theme.section - Theme.group)
+            moreHeader
             toc
-            Note("古書的說法沒有人驗證過，報告也不評價人品。不要拿它替你或別人做重大決定。")
+            Note(Disclaimer.text)
                 .padding(.top, Theme.section - Theme.group)
                 .padding(.horizontal, Theme.tight)
         }
@@ -166,7 +168,13 @@ struct ReportWindow: View {
                     Note(report.measurement.when.formatted(date: .long, time: .omitted) + "掃的")
                 }
                 if let wx = report.wuxing {
-                    Seal(text: wx.host).padding(.vertical, Theme.tight)
+                    Seal(text: wx.host)
+                        .padding(.vertical, Theme.tight)
+                        // 藏起來的成就「蓋章」：長按這枚印章
+                        .simultaneousGesture(
+                            LongPressGesture(minimumDuration: Theme.sealHold).onEnded { _ in
+                                Achievements.mark(AchievementCatalog.Counter.seal)
+                            })
                 }
                 Text(report.wuxing == nil ? "你的相書" : "你的相書・\(report.shapeName)")
                     .font(.footnote)
@@ -215,41 +223,22 @@ struct ReportWindow: View {
         }
     }
 
-    // MARK: 目錄
+    // MARK: 其他：往右推入的幾頁
 
-    @ViewBuilder private var tocHeader: some View {
-        let title = Text("目錄").font(Theme.sectionTitle).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
-        let hint = Text("點一條，臉上那裡會亮").font(.footnote).foregroundStyle(Theme.secondary)
-        Group {
-            if typeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: Theme.tight) {
-                    title
-                    hint
-                }
-            } else {
-                HStack(alignment: .firstTextBaseline, spacing: Theme.item) {
-                    title
-                    Spacer(minLength: Theme.item)
-                    hint
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, Theme.section - Theme.group)
-        .padding(.horizontal, Theme.tight)
+    private var moreHeader: some View {
+        Text("還有")
+            .font(Theme.sectionTitle)
+            .foregroundStyle(Theme.ink)
+            .accessibilityAddTraits(.isHeader)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, Theme.section - Theme.group)
+            .padding(.horizontal, Theme.tight)
     }
 
-    /// 一 運勢、二 五官、三 三段、四 其他古書說法，附 這次沒看的、標註圖。
-    /// 編號右邊一條朱色直線貫穿整張卡；選中的那一列蓋過這條線
+    /// 附 其他古書說法、這次沒看的、標註圖。編號右邊一條朱色直線貫穿整張卡
     private var toc: some View {
         VStack(spacing: 0) {
-            fortunes
-            TocDivider()
-            officials
-            TocDivider()
-            santing
-            TocDivider()
-            plainEntry(.others, number: "四", value: report.others.isEmpty ? "沒有對上" : "\(report.others.count) 條")
+            plainEntry(.others, number: "附", appendix: true, value: report.others.isEmpty ? "沒有對上" : "\(report.others.count) 條")
             TocDivider()
             plainEntry(.cannotSee, number: "附", appendix: true, value: "\(unseenCount) 項")
             TocDivider()
@@ -266,102 +255,29 @@ struct ReportWindow: View {
         .clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
     }
 
-    /// 一 運勢：下面一件一列（對上的才列）。一件都沒對上，就只留「運勢」這一列可以點
-    @ViewBuilder private var fortunes: some View {
-        let list = report.highlights.filter { $0.section == .palaces }
-        let lit = isLit(.palaces)
-        entry(.palaces, number: "一", lit: lit && list.isEmpty, chevron: list.isEmpty, minHeight: Theme.touch) {
-            Text(ReportSection.palaces.title)
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(Theme.secondary)
-        }
-        ForEach(list) { h in
-            entry(.palaces, number: nil, lit: lit, minHeight: Theme.touch) {
-                TocLine(topic: h.topic, good: h.good)
-            }
-        }
-    }
-
-    /// 二 五官：「五官・眉毛、鼻子相符」，下面是五官那句好處
-    @ViewBuilder private var officials: some View {
-        if let good = report.highlights.first(where: { $0.section == .officials })?.good,
-            let names = report.goodOfficials
-        {
-            summaryEntry(.officials, number: "二", summary: "\(ReportSection.officials.title)・\(names)相符", good: good)
-        } else {
-            plainEntry(.officials, number: "二", value: nil)
-        }
-    }
-
-    /// 三 三段：「三段・上中下差不多長」或「三段・中段最長」，下面是三段那句好處
-    @ViewBuilder private var santing: some View {
-        if let good = report.highlights.first(where: { $0.section == .santing })?.good {
-            summaryEntry(.santing, number: "三", summary: santingSummary, good: good)
-        } else {
-            plainEntry(.santing, number: "三", value: nil)
-        }
-    }
-
-    private var santingSummary: String {
-        let title = ReportSection.santing.title
-        if report.santingRule?.id == "santing-equal" { return "\(title)・上中下差不多長" }
-        if let s = report.longestSegment { return "\(title)・\(s.k)最長" }
-        return title
-    }
-
     /// 「這次沒看的」那一頁列了幾項：古書寫了但掃不到的、十二件事裡看不到的、你選了不看的
     private var unseenCount: Int {
         report.rules.cannotSee.count + report.unseenTopics.count
             + ReportSectionView.skippedList(report.measurement).count
     }
 
-    /// 照片上現在亮的那一區。「面相」那一頁看哪一區，照片就亮哪一區；鎖住的區不亮
-    private func isLit(_ s: ReportSection) -> Bool {
-        s == section && ReportSection.onFacePage.contains(s) && !s.locked
-    }
-
-    /// 目錄的一列。點了：運勢、五官、三段跳到「面相」那一區；其他在視窗裡往右推入
+    /// 一列：點了在視窗裡往右推入
     private func entry<RowLabel: View>(
-        _ s: ReportSection, number: String?, appendix: Bool = false, lit: Bool = false, chevron: Bool = true,
-        minHeight: CGFloat = Theme.rowHeight, @ViewBuilder label: () -> RowLabel
+        _ s: ReportSection, number: String?, appendix: Bool = false, @ViewBuilder label: () -> RowLabel
     ) -> some View {
         Button {
-            open(s)
+            path.append(s)
         } label: {
-            TocRow(
-                number: number, appendix: appendix, lit: lit, locked: s.locked, chevron: chevron, minHeight: minHeight,
-                label: label)
+            TocRow(number: number, appendix: appendix, locked: s.locked, label: label)
         }
         .buttonStyle(.plain)
-        .accessibilityAddTraits(lit ? .isSelected : [])
-    }
-
-    /// 兩行的一列：上面小字摘要，下面好處
-    private func summaryEntry(_ s: ReportSection, number: String, summary: String, good: String) -> some View {
-        entry(s, number: number, lit: isLit(s)) {
-            VStack(alignment: .leading, spacing: Theme.tight / 2) {
-                Text(summary).font(.footnote.weight(.semibold)).foregroundStyle(Theme.secondary)
-                Text(good).font(Theme.conclusionRow).foregroundStyle(Theme.ink)
-            }
-            .multilineTextAlignment(.leading)
-            .fixedSize(horizontal: false, vertical: true)
-        }
     }
 
     /// 一行的一列：名稱，右邊狀態
     private func plainEntry(_ s: ReportSection, number: String, appendix: Bool = false, value: String?) -> some View {
-        entry(s, number: number, appendix: appendix, lit: isLit(s)) {
+        entry(s, number: number, appendix: appendix) {
             TocTitle(title: s.title, value: value)
         }
-    }
-
-    private func open(_ s: ReportSection) {
-        guard ReportSection.onFacePage.contains(s) else {
-            path.append(s)
-            return
-        }
-        section = s
-        tab = .face
     }
 }
 
@@ -369,8 +285,6 @@ struct ReportWindow: View {
 private enum TocMetrics {
     /// 左邊放編號的那一欄，直線畫在它右邊
     static let numberWidth: CGFloat = 50
-    /// 運勢那幾列，左邊主題名那一欄（四個字放得下）
-    static let topicWidth: CGFloat = 70
 }
 
 /// 目錄的一列：左邊一欄放編號（一、二、三是大號墨色宋體，附是小字），右邊放內容和箭頭
@@ -421,40 +335,6 @@ private struct TocRow<RowLabel: View>: View {
         .background(lit ? Theme.accentSoft : Color.clear)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
-    }
-}
-
-/// 運勢的一件：主題名、好處。最大字級時改上下排
-private struct TocLine: View {
-    let topic: String
-    let good: String
-    @Environment(\.dynamicTypeSize) private var typeSize
-    @ScaledMetric(relativeTo: .footnote) private var topicWidth = TocMetrics.topicWidth
-
-    var body: some View {
-        if typeSize.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: Theme.tight / 2) {
-                topicText
-                goodText
-            }
-        } else {
-            HStack(alignment: .firstTextBaseline, spacing: Theme.item) {
-                topicText.frame(width: topicWidth, alignment: .leading)
-                goodText
-            }
-        }
-    }
-
-    private var topicText: some View {
-        Text(topic).font(.footnote).foregroundStyle(Theme.secondary)
-    }
-
-    private var goodText: some View {
-        Text(good)
-            .font(Theme.conclusionRow)
-            .foregroundStyle(Theme.ink)
-            .multilineTextAlignment(.leading)
-            .fixedSize(horizontal: false, vertical: true)
     }
 }
 

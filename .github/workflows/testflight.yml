@@ -1,21 +1,27 @@
 name: TestFlight
 
 # 把瓜相簽章、封裝、送到 TestFlight。照豆鍵跑通的那一份改的，還沒在這個 repo 跑過。
-# 只有兩種情況會跑：推 tf-* 的 tag（例如 tf-1），或在 Actions 頁面手動按。日常 commit 不會觸發。
+# 會跑的情況：推 tf-* 的 tag（例如 tf-1）、在 Actions 頁面手動按，或分支推送的 commit 訊息有 [testflight]。
 # 跑之前多米要先做：
 #   1. 在 App Store Connect 新增 App，bundle ID 選 org.domyweb.guaxiang
 #   2. 在這個 repo 的 Settings → Secrets 貼四個值：ASC_KEY_ID、ASC_ISSUER_ID、ASC_PRIVATE_KEY、APPLE_TEAM_ID
+#
+# 2026-12-12 加：推上任何分支時，commit 訊息裡有「[testflight]」就自動送 TestFlight（多米要 Claude 能自己送測）。
+# 沒有這個字的推送不送，免得修編譯錯時每推一次就多一版。版本號照 ios/project.yml 的 MARKETING_VERSION。
 on:
   push:
     tags:
       - "tf-*"
+    branches:
+      - "**"
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# 沒標記 [testflight] 的分支推送各自一組，不會把正在打包的那次取消掉
 concurrency:
-  group: testflight-${{ github.ref }}
+  group: ${{ (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/') && !contains(github.event.head_commit.message, '[testflight]')) && format('skip-{0}', github.run_id) || format('testflight-{0}', github.ref) }}
   cancel-in-progress: true
 
 env:
@@ -25,6 +31,11 @@ env:
 
 jobs:
   build:
+    # tag、手動按，或分支推送且 commit 訊息有 [testflight] 才跑
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      startsWith(github.ref, 'refs/tags/') ||
+      contains(github.event.head_commit.message, '[testflight]')
     runs-on: macos-26
     defaults:
       run:

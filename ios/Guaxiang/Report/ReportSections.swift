@@ -23,6 +23,13 @@ struct ReportSectionView: View {
         }
         .navigationTitle(section.title)
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            switch section {
+            case .cannotSee: Achievements.mark(AchievementCatalog.Counter.unseen)
+            case .diagram: Achievements.mark(AchievementCatalog.Counter.diagram)
+            default: break
+            }
+        }
     }
 
     @ViewBuilder private var content: some View {
@@ -31,8 +38,8 @@ struct ReportSectionView: View {
         case .others: othersSection
         case .cannotSee: cannotSeeSection
         case .diagram: diagramSection
-        // 這三區在「面相」那一頁
-        case .officials, .santing, .palaces: EmptyView()
+        // 這四區在「面相」那一頁
+        case .officials, .santing, .palaces, .liunian: EmptyView()
         }
     }
 

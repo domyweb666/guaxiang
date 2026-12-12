@@ -11,6 +11,7 @@ struct InfoButton: View {
     var body: some View {
         Button {
             open = true
+            Achievements.mark(AchievementCatalog.Counter.bookNotes, subject)
         } label: {
             Image(systemName: "info.circle")
                 .font(.body)

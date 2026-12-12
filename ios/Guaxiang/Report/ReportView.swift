@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// 報告的每一區。運勢、五官、三段在「面相」那一頁，其他從總覽往右推入
+/// 報告的每一區。運勢、五官、三段是「面相」那一頁的分段鈕，其他從那一頁往右推入
 enum ReportSection: String, Hashable, CaseIterable {
-    case wuxing, officials, santing, palaces, others, cannotSee, diagram
+    case wuxing, officials, santing, palaces, liunian, others, cannotSee, diagram
 
     /// 「面相」那一頁由上到下
-    static let onFacePage: [ReportSection] = [.palaces, .officials, .santing]
+    static let onFacePage: [ReportSection] = [.palaces, .officials, .santing, .liunian]
 
     var title: String {
         switch self {
@@ -13,6 +13,7 @@ enum ReportSection: String, Hashable, CaseIterable {
         case .officials: return "五官"
         case .santing: return "三段"
         case .palaces: return "運勢"
+        case .liunian: return "流年"
         case .others: return "其他古書說法"
         case .cannotSee: return "這次沒看的"
         case .diagram: return "標註圖"
@@ -45,7 +46,7 @@ enum ReportSection: String, Hashable, CaseIterable {
 struct ReportView: View {
     @EnvironmentObject private var model: AppModel
     let report: Report
-    @State private var tab = ReportTab.overview
+    @State private var tab = ReportTab.face
     /// 「面相」那一頁捲到哪一區
     @State private var section = ReportSection.palaces
     @State private var detent = Theme.windowHalf
@@ -57,9 +58,8 @@ struct ReportView: View {
 
     init(report: Report, openAt: ReportSection? = nil) {
         self.report = report
-        // 從首頁「今日一句」點進來：直接停在「面相」的那一區。其他區（臉形、其他說法）停在總覽
+        // 指定了運勢、五官、三段、流年的哪一區：分段鈕先停在那一區
         if let openAt, ReportSection.onFacePage.contains(openAt) {
-            _tab = State(initialValue: .face)
             _section = State(initialValue: openAt)
         }
     }
@@ -83,6 +83,7 @@ struct ReportView: View {
                 onShow: {
                     pageOn = true
                     windowUp = true
+                    if !model.isSample { Achievements.day(AchievementCatalog.Counter.reportDays) }
                 },
                 onLeave: {
                     pageOn = false

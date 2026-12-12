@@ -11,7 +11,10 @@ struct GuaxiangApp: App {
                 .environmentObject(model)
                 .tint(Theme.accent)
                 .foregroundStyle(Theme.ink)
-                .onAppear { Appearance.stored.apply() }
+                .onAppear {
+                    Appearance.stored.apply()
+                    AchievementBannerCenter.shared.start()
+                }
         }
     }
 }
@@ -36,7 +39,7 @@ final class AppModel: ObservableObject {
     @Published var photo: FacePhoto?
     /// 這次掃描收到的東西。只留在記憶體裡，關掉 app 就沒了
     @Published var capture: ScanCapture?
-    /// 從首頁「今日一句」點進報告：打開後跳到「面相」的這一區，用完就清掉
+    /// 打開報告時先停在「面相」的這一區，用完就清掉
     var openAt: ReportSection?
 
     let rules: Rules?
@@ -82,6 +85,7 @@ final class AppModel: ObservableObject {
         report = Report(measurement: Sample.measurement(rulesVersion: rules.version), rules: rules)
         isSample = true
         path = [.report]
+        Achievements.mark(AchievementCatalog.Counter.sample)
     }
 
     /// 從報告回上一頁（旁白的返回手勢用）
@@ -105,6 +109,7 @@ final class AppModel: ObservableObject {
             path = []
             return
         }
+        if hairRatio != nil { Achievements.mark(AchievementCatalog.Counter.hairline) }
         // 公尺制：眼高的下限給 0.1 公釐
         let F = ManualMarks.measure(capture.frames, edits: edits, hairRatio: hairRatio, eps: 0.0001, rules: rules)
         let adjusted = (edits?.adjusted ?? []).map(\.rawValue)
@@ -146,10 +151,13 @@ final class AppModel: ObservableObject {
         isSample = false
         // 掃描那幾頁拿掉，返回直接回首頁
         path = [.report]
+        Achievements.count(AchievementCatalog.Counter.scans)
+        Achievements.day(AchievementCatalog.Counter.scanDays)
     }
 
     func eraseAll() {
         storage.eraseAll()
+        Achievements.clearAll()
         saved = nil
         photo = nil
         capture = nil
@@ -197,7 +205,7 @@ struct RootView: View {
 
 /// 主畫面（改版 12/09，畫板「改版・首頁」「改版・首頁 第一次」）。
 /// 沒掃過：縮小的範例報告預覽＋一列三格承諾＋「開始掃描」。
-/// 掃過：今日一句書籤、你的相書、問古書，「再掃一次」照設計稿留在底部（要不要移進相書卡，多米還沒講）
+/// 掃過：你的相書、問古書（今日一句拿掉，多米 2026-12-11），「再掃一次」照設計稿留在底部（要不要移進相書卡，多米還沒講）
 struct HomeView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -206,7 +214,6 @@ struct HomeView: View {
     @State private var showAsk = false
     /// 點起手題打開問古書時帶進去的那一題
     @State private var askStarter: String?
-    @State private var daily: DailyLine?
     /// 起手問題照個人簡介挑（跟問古書同一份清單）
     @State private var profile = Profile()
     /// 標題旁的日期。過了半夜回到 app 會重算
@@ -219,7 +226,6 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: Theme.group) {
                 if let saved = model.saved {
                     title(side: HomeView.dayText(today, now: today, weekday: true), inline: true)
-                    if let daily { dailyCard(daily) }
                     bookCard(saved)
                     askCard(saved)
                     // 輔助字級時按鈕區太高，會把上面的卡擠到剩一小截：整區改放進捲動區最下面（模擬器 2026-11-26 最大字級）
@@ -315,16 +321,13 @@ struct HomeView: View {
     }
 
     private var disclaimer: some View {
-        Note("這是傳統文化解讀，古書的說法沒有人驗證過，不能替你做任何重大決定。")
+        Note(Disclaimer.text)
     }
 
     private func refresh() {
         today = Date()
         profile = model.storage.load(Profile.self, from: .profile) ?? Profile()
-        if let saved = model.saved {
-            daily = Daily.today(saved, age: profile.currentAge(), now: today)
-        } else {
-            daily = nil
+        if model.saved == nil {
             if sample == nil, let rules = model.rules {
                 sample = Report(measurement: Sample.measurement(rulesVersion: rules.version), rules: rules)
             }
@@ -341,78 +344,6 @@ struct HomeView: View {
         let sameYear = calendar.component(.year, from: date) == calendar.component(.year, from: now)
         f.dateFormat = (sameYear ? "" : "y年") + "M月d日" + (weekday ? " EEE" : "")
         return f.string(from: date)
-    }
-
-    // MARK: 今日一句：朱絲欄書籤
-
-    /// 今日一句（多米 11/27 選 A，12/09 改朱絲欄書籤）。點了跳到報告那一區；流年沒有對應的區，打開問古書
-    private func dailyCard(_ d: DailyLine) -> some View {
-        Button {
-            if let section = d.section {
-                model.openSaved(at: section)
-            } else {
-                showAsk = true
-            }
-        } label: {
-            VStack(alignment: .leading, spacing: Theme.item) {
-                HStack(alignment: .firstTextBaseline, spacing: 0) {
-                    Text("今日一句").font(HomeStyle.dailyLabel).foregroundStyle(Theme.accent)
-                    Text("・\(d.topic)").font(.footnote).foregroundStyle(Theme.secondary)
-                }
-                Text(d.good)
-                    .font(Theme.dailyLine)
-                    .foregroundStyle(Theme.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(d.line)
-                    .font(.subheadline)
-                    .foregroundStyle(Theme.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let quote = d.quote, !quote.isEmpty {
-                    VStack(alignment: .leading, spacing: Theme.tight / 2) {
-                        Text("「\(quote)」")
-                            .font(Theme.quoteSmall)
-                            .foregroundStyle(Theme.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        if let source = d.source, !source.isEmpty { BookName(source) }
-                    }
-                }
-                VStack(alignment: .leading, spacing: Theme.group) {
-                    Rectangle().fill(Theme.tocDivider).frame(height: Theme.hairline)
-                    dailyFooter(d)
-                }
-                .padding(.top, Theme.tight)
-            }
-            .multilineTextAlignment(.leading)
-            .padding(.horizontal, Theme.section)
-            .padding(.vertical, Theme.section)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .ruledCard()
-            .contentShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
-        }
-        .buttonStyle(PressStyle())
-        // 整張一個按鈕：念主題和好處，提示念會去哪裡
-        .accessibilityLabel("今日一句，\(d.topic)：\(d.good)")
-        .accessibilityHint(d.section.map { "打開報告的\($0.title)" } ?? "打開問古書")
-    }
-
-    /// 書籤最下面一條：左邊說明，右邊照點了會去哪裡寫
-    @ViewBuilder private func dailyFooter(_ d: DailyLine) -> some View {
-        let note = Text("每天換一句古書說你的話").font(.caption).foregroundStyle(Theme.secondary)
-        let action = Text(d.section == nil ? "問古書 ›" : "看報告的這一區 ›")
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(Theme.accent)
-        if typeSize.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: Theme.tight) {
-                note
-                action
-            }
-        } else {
-            HStack(alignment: .firstTextBaseline, spacing: Theme.item) {
-                note
-                Spacer(minLength: 0)
-                action
-            }
-        }
     }
 
     // MARK: 你的相書
@@ -736,8 +667,6 @@ struct HomeView: View {
 
 /// 首頁才用到的尺寸和字。Theme 還沒有對應的名字，先放這裡（回報給主對話，之後可以搬進 Theme）
 private enum HomeStyle {
-    /// 今日一句的小標：宋體粗 15（設計稿 #B33A2B 15px 700）
-    static let dailyLabel = Theme.serifBold(15, relativeTo: .subheadline)
     /// 第一次首頁預覽裡的線描臉（設計稿 124×158）
     static let previewFace = CGSize(width: 124, height: 158)
     /// 首頁的陰刻印章 52，裡面一圈白線（設計稿：內縮 3、線寬 1.5、白 55%）
@@ -780,6 +709,15 @@ struct ConsentView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.group) {
                     PageTitle(title: "掃描前", lead: "上面兩項打勾才能開始。下面兩項決定哪些部位不看。", pushed: true)
+                    // 範例報告那張線描臉（多米 2026-12-11：「畫得不錯，要放入掃描前」）：先看會量哪裡
+                    Card {
+                        CardBlock(divider: false) {
+                            LineFace(callouts: LineFace.Callout.officials, showZones: true)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: Theme.sketchHeight)
+                            Note("等一下會量這些地方：臉的上中下三段，和眉毛、眼睛、鼻子、嘴巴。")
+                        }
+                    }
                     Card {
                         CardBlock(divider: false) {
                             CheckRow(title: "我已滿 18 歲，要掃的是我自己的臉", isOn: $adult)
