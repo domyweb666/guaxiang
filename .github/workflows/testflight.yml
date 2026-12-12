@@ -19,8 +19,9 @@ on:
 permissions:
   contents: read
 
+# 沒標記 [testflight] 的分支推送各自一組，不會把正在打包的那次取消掉
 concurrency:
-  group: testflight-${{ github.ref }}
+  group: ${{ (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/') && !contains(github.event.head_commit.message, '[testflight]')) && format('skip-{0}', github.run_id) || format('testflight-{0}', github.ref) }}
   cancel-in-progress: true
 
 env:
