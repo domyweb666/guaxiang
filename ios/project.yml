@@ -17,7 +17,10 @@ targets:
     type: application
     platform: iOS
     sources:
-      - Guaxiang
+      # 支援對話那一包的說明檔不放進 App
+      - path: Guaxiang
+        excludes:
+          - "SupportChat/README.md"
       # 規則庫跟網頁版共用 repo 根目錄那一份，不另外抄（HANDOFF 4-3）
       - path: ../rules.json
         buildPhase: resources

@@ -20,6 +20,8 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage(Appearance.storageKey) private var appearance = Appearance.system.rawValue
     @AppStorage(VeggieHaptics.storageKey) private var haptics = true
+    /// 多米回了幾則還沒讀，所有回報加起來（App 回到前景時問官網、清單頁撈到時加總，SupportChatUnread 存的）
+    @AppStorage(SupportChatSetup.unreadKey) private var supportUnread = 0
     @State private var confirmErase = false
     @State private var confirmEraseAgain = false
     @State private var showPaywall = false
@@ -123,6 +125,19 @@ struct SettingsView: View {
             }
 
             group(VeggieText.support) {
+                // 支援對話放支援區第一列：點進去是「我的回報」清單，再點一張（或「回報新問題」）才是對話頁。
+                // 瓜相沒有自己畫的浮動分頁列，onChatVisible 不用接
+                if let chat = SupportChatSetup.config {
+                    NavigationLink {
+                        SupportChatListView(config: chat, style: SupportChatSetup.style)
+                    } label: {
+                        VeggieRow(
+                            icon: "bubble.left", title: SupportChatText.title,
+                            value: supportUnread > 0 ? SupportChatText.unreadBadge(supportUnread) : nil,
+                            accessory: .push)
+                    }
+                    divider
+                }
                 ShareLink(item: config.shareText) {
                     VeggieRow(icon: "square.and.arrow.up", title: VeggieText.share)
                 }

@@ -4,6 +4,7 @@ import VeggieKit
 @main
 struct GuaxiangApp: App {
     @StateObject private var model = AppModel()
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
@@ -15,6 +16,14 @@ struct GuaxiangApp: App {
                     Appearance.stored.apply()
                     AchievementBannerCenter.shared.start()
                 }
+                // 支援對話：打開 app 時問一次多米有沒有新回覆（還沒送過訊息就不連網）
+                .task { await SupportChatSetup.refreshUnread() }
+        }
+        // 回到前景再問一次
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                Task { await SupportChatSetup.refreshUnread() }
+            }
         }
     }
 }
