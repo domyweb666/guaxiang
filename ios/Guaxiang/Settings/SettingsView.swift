@@ -240,13 +240,14 @@ struct PrivacyNoteView: View {
                 }
                 CardBlock {
                     Text("會離開手機的").font(.headline)
-                    Text("只有「問古書」：你同意、按下送出之後，問題、前幾題的問答、簡介和這次量測結果的文字整理會傳給 AI（Anthropic 的 Claude）產生回答。生日只換算成年紀。照片和臉部座標不在裡面。")
+                    Text("「問古書」：你同意、按下送出之後，問題、前幾題的問答、簡介和這次量測結果的文字整理會傳給 AI（Anthropic 的 Claude）產生回答。生日只換算成年紀。照片和臉部座標不在裡面。")
                     if consent {
                         Button("撤回同意") { consent = false }.buttonStyle(.ghost)
                         Note("撤回之後，下次問古書會再問你一次。已經傳出去的收不回來。")
                     } else {
-                        Note("你現在沒有同意，什麼都不會傳出去。第一次問古書的時候會問你。")
+                        Note("你現在沒有同意，問古書不會傳東西出去。第一次問的時候會問你。")
                     }
+                    Text("「支援對話」：你寫訊息給多米時，寫的字、附上的截圖、App 版本、iOS 版本、機型代號和手機語言會送到多米的網站 domyweb.org。臉的照片和量測結果不會跟著送。")
                 }
                 CardBlock {
                     Text("不做的事").font(.headline)
