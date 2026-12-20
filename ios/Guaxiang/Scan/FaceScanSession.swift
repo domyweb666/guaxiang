@@ -58,6 +58,9 @@ final class FaceScanSession: NSObject, ObservableObject, ARSessionDelegate {
     private var calibration: VisionCalibration?
     private var calibrationTries = 0
     private var visionHits = 0
+    #if DEBUG
+        private var fakeScan: Task<Void, Never>?
+    #endif
 
     func start() {
         queue.sync {
@@ -77,6 +80,12 @@ final class FaceScanSession: NSObject, ObservableObject, ARSessionDelegate {
         finished = nil
         failure = nil
         blocked = nil
+        #if DEBUG
+            if Shots.seal {
+                fakeScan = startFakeScan()
+                return
+            }
+        #endif
         guard Self.isSupported else {
             blocked = .unsupported
             return
@@ -92,6 +101,9 @@ final class FaceScanSession: NSObject, ObservableObject, ARSessionDelegate {
     }
 
     func stop() {
+        #if DEBUG
+            fakeScan?.cancel()
+        #endif
         view.session.pause()
         queue.async { self.collecting = false }
     }

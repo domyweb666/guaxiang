@@ -177,11 +177,13 @@ struct WindowPull: UIViewControllerRepresentable {
 /// 這一頁真的進來了、真的要離開了，各叫一次。
 /// SwiftUI 的 onDisappear 要等整頁滑完才來，視窗會多留在首頁上一下；這裡在返回一開始就收。
 /// 左緣滑到一半：先不動，放手確定要離開才收，滑回來取消就當沒發生。
+/// onBackDrag：手指開始從左緣往回滑叫 true；滑回來取消、畫面停好之後叫 false（真的離開就只叫 onLeave）。
 /// blocksBack 是 true 的時候停掉這一頁的返回手勢；變回 false、離開這一頁、這一頁被拿掉，都會還原。
 struct PageLifecycle: UIViewControllerRepresentable {
     let blocksBack: Bool
     let onShow: () -> Void
     let onLeave: () -> Void
+    var onBackDrag: (Bool) -> Void = { _ in }
 
     func makeUIViewController(context: Context) -> Watcher {
         Watcher()
@@ -190,6 +192,7 @@ struct PageLifecycle: UIViewControllerRepresentable {
     func updateUIViewController(_ watcher: Watcher, context: Context) {
         watcher.onShow = onShow
         watcher.onLeave = onLeave
+        watcher.onBackDrag = onBackDrag
         watcher.blocksBack = blocksBack
         watcher.applyBack()
     }
@@ -201,6 +204,7 @@ struct PageLifecycle: UIViewControllerRepresentable {
     final class Watcher: UIViewController {
         var onShow: () -> Void = {}
         var onLeave: () -> Void = {}
+        var onBackDrag: (Bool) -> Void = { _ in }
         var blocksBack = false
         private var onScreen = false
         private var shown = false
@@ -228,6 +232,11 @@ struct PageLifecycle: UIViewControllerRepresentable {
             }
             move.notifyWhenInteractionChanges { [weak self] state in
                 if !state.isCancelled { self?.leave() }
+            }
+            dragged(true)
+            // 取消的話，等這一頁滑回原位停好才說：還在滑的時候升視窗會跳不出來
+            move.animate(alongsideTransition: nil) { [weak self] context in
+                if context.isCancelled { self?.dragged(false) }
             }
         }
 
@@ -270,6 +279,10 @@ struct PageLifecycle: UIViewControllerRepresentable {
         func releaseBack() {
             for gesture in held { gesture.isEnabled = true }
             held = []
+        }
+
+        private func dragged(_ on: Bool) {
+            DispatchQueue.main.async { [onBackDrag] in onBackDrag(on) }
         }
 
         private func leave() {

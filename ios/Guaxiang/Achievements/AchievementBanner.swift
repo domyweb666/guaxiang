@@ -12,6 +12,20 @@ final class AchievementBannerCenter {
     private var window: UIWindow?
     private var token: NSObjectProtocol?
     private var hideTask: Task<Void, Never>?
+    /// 相書開卷在播：新拿到的先記著。那一條會蓋住返回鈕，也會跟開卷搶
+    private var held: [String]?
+
+    /// 先不要滑下來，等 release
+    func hold() {
+        if held == nil { held = [] }
+    }
+
+    /// 開卷播完、跳過、離開報告：記著的現在滑下來
+    func release() {
+        guard let ids = held else { return }
+        held = nil
+        if !ids.isEmpty { show(ids) }
+    }
 
     /// App 一打開就叫一次
     func start() {
@@ -25,6 +39,10 @@ final class AchievementBannerCenter {
     }
 
     private func show(_ ids: [String]) {
+        if held != nil {
+            held?.append(contentsOf: ids)
+            return
+        }
         let list = Achievements.list.filter { ids.contains($0.id) }
         guard !list.isEmpty, let scene = activeScene else { return }
         hideTask?.cancel()

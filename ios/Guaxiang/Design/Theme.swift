@@ -165,6 +165,27 @@ enum Theme {
     static let pressScale: CGFloat = 0.96
     static let pressOpacity: Double = 0.85
 
+    // MARK: 掃描收滿蓋印（秒）
+
+    /// 「相」字朱印多大
+    static let stampSize: CGFloat = 120
+    /// 從多大壓下來、壓多久。壓到底那一刻震一下
+    static let stampFrom: CGFloat = 1.5
+    static let stampDrop: Double = 0.14
+    /// 蓋好之後停多久才往下走。開著旁白時停久一點，「收好了」才念得完
+    static let stampHold: Double = 0.5
+    static let stampHoldSpoken: Double = 1.6
+
+    // MARK: 相書開卷（秒）。畫臉 → 拉虛線 → 封面淡掉 → 報告視窗升起來
+
+    static let openingInk: Double = 0.7
+    static let openingZones: Double = 0.25
+    static let openingFade: Double = 0.25
+    /// 點一下跳過時，封面多快淡掉
+    static let openingSkip: Double = 0.15
+    /// 一筆佔整段的幾成：越大前後筆重疊越多
+    static let openingStrokeSpan: Double = 0.3
+
     // MARK: 字
 
     /// 古書原文用宋體，跟著系統字級縮放

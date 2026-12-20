@@ -1,19 +1,20 @@
-name: 更新提示檢查（暫時）
+name: 蓋印和開卷檢查（暫時）
 
-# 看完就刪。單元測試看既有的 iOS CI，這裡不重複
+# 看完就刪。單元測試看既有的 iOS CI，這裡不重複。
+# 四種（淺色、深色、最大字級、減少動態效果）排在同一台機器：只排一次隊、只編一次
 on:
   push:
-    branches: [feat-20261220-update-notice]
+    branches: [feat-20261220-scan-seal]
     paths:
       - "ios/**"
-      - ".github/update-shots.swift"
-      - ".github/workflows/update-check.yml"
+      - ".github/scan-seal-shots.swift"
+      - ".github/workflows/scan-seal-check.yml"
 
 permissions:
   contents: read
 
 concurrency:
-  group: update-check-${{ github.ref }}
+  group: scan-seal-check-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -24,11 +25,7 @@ env:
 jobs:
   screens:
     runs-on: macos-26
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        mode: [light, dark, large]
+    timeout-minutes: 120
     defaults:
       run:
         working-directory: ios
@@ -41,7 +38,7 @@ jobs:
             "https://github.com/yonaskolb/XcodeGen/releases/download/${XCODEGEN_VERSION}/xcodegen.zip"
           echo "${XCODEGEN_SHA256}  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
           unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
-          mkdir UITests && cp ../.github/update-shots.swift UITests/
+          mkdir UITests && cp ../.github/scan-seal-shots.swift UITests/
           cat > shots.yml <<'YML'
           include:
             - project.yml
@@ -75,33 +72,46 @@ jobs:
             -destination "${SIMULATOR}" -derivedDataPath DerivedData \
             CODE_SIGN_IDENTITY=- > "$RUNNER_TEMP/build.log" 2>&1 \
             || { grep -E "error:|BUILD" "$RUNNER_TEMP/build.log" | sort -u | head -60; exit 1; }
-          echo "--- 更新提示相關的警告"
-          grep -E "(UpdateNotice|WhatsNew|GuaxiangApp|SettingsView).*warning:" "$RUNNER_TEMP/build.log" | sed -E 's#^.*/ios/##' | sort -u || true
+          echo "--- 我們自己的檔案的警告"
+          grep -E "/ios/(Guaxiang|UITests).*warning:" "$RUNNER_TEMP/build.log" | sed -E 's#^.*/ios/##' | sort -u | head -60 || true
 
-      - name: 截圖
-        env:
-          TEST_RUNNER_SHOT_MODE: ${{ matrix.mode }}
+      - name: 截圖（四種）
         run: |
           FAIL=0
-          OUT="$RUNNER_TEMP/out"; mkdir -p "$OUT"
-          # 每台機器都是全新的模擬器，一台只跑一種外觀，不會留到前一輪的紀錄
           SIM=$(xcrun simctl list devices available -j | python3 -c "import sys,json; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if x['name']=='iPhone 17'][-1])")
           xcrun simctl boot "$SIM" || true
           xcrun simctl bootstatus "$SIM" -b > /dev/null
-          xcodebuild test-without-building \
-            -project Guaxiang.xcodeproj -scheme Shots \
-            -destination "id=$SIM" -derivedDataPath DerivedData \
-            -parallel-testing-enabled NO \
-            -resultBundlePath "$RUNNER_TEMP/r.xcresult" > "$OUT/test.log" 2>&1 || FAIL=1
-          grep -E "error:|Test Case.*(passed|failed)|TEST EXECUTE" "$OUT/test.log" | sort -u | head -30 || true
-          echo "--- 更新提示的紀錄"
-          xcrun simctl spawn "$SIM" log show --last 40m --info --predicate 'category == "UpdateNotice"' --style compact > "$OUT/app.log" || true
-          tail -60 "$OUT/app.log"
-          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/r.xcresult" --output-path "$OUT/raw" || true
+          for MODE in light dark large still; do
+            echo "=== $MODE"
+            OUT="$RUNNER_TEMP/out/$MODE"; mkdir -p "$OUT"
+            # 每一種都從全新安裝開始
+            xcrun simctl uninstall "$SIM" org.domyweb.guaxiang || true
+            if [ "$MODE" = still ]; then
+              # 減少動態效果是系統設定，寫進去要重開模擬器才算數（測試裡會確認真的開了）
+              xcrun simctl spawn "$SIM" defaults write com.apple.Accessibility ReduceMotionEnabled -bool true
+              xcrun simctl shutdown "$SIM"
+              xcrun simctl boot "$SIM"
+              xcrun simctl bootstatus "$SIM" -b > /dev/null
+            fi
+            TEST_RUNNER_SHOT_MODE="$MODE" xcodebuild test-without-building \
+              -project Guaxiang.xcodeproj -scheme Shots \
+              -destination "id=$SIM" -derivedDataPath DerivedData \
+              -parallel-testing-enabled NO \
+              -resultBundlePath "$RUNNER_TEMP/$MODE.xcresult" > "$OUT/test.log" 2>&1 || FAIL=1
+            grep -E "error:|Test Case.*(passed|failed|skipped)|TEST EXECUTE" "$OUT/test.log" | sort -u | head -40 || true
+            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/$MODE.xcresult" --output-path "$OUT/raw" || true
+          done
           exit $FAIL
 
-      - name: 正式版設定編得過，說明檔沒混進 App
-        if: ${{ always() && matrix.mode == 'large' }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shots
+          path: ${{ runner.temp }}/out
+          retention-days: 3
+
+      - name: 正式版設定編得過，檢查用的啟動參數沒混進去
+        if: always()
         run: |
           "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate --spec project.yml
           xcodebuild build -project Guaxiang.xcodeproj -scheme Guaxiang -configuration Release \
@@ -109,12 +119,5 @@ jobs:
             CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/release.log" 2>&1 \
             || { grep -E "error:|BUILD" "$RUNNER_TEMP/release.log" | sort -u | head -60; exit 1; }
           APP=DerivedRelease/Build/Products/Release-iphoneos/Guaxiang.app
-          ls "$APP"
-          if find "$APP" -name 'README*' | grep .; then exit 1; fi
-
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: shots-${{ matrix.mode }}
-          path: ${{ runner.temp }}/out
-          retention-days: 3
+          test -f "$APP/Guaxiang"
+          if grep -aqE "shotSeal|shotOpening|shotLinger" "$APP/Guaxiang"; then echo "檢查用的參數混進正式版了"; exit 1; fi

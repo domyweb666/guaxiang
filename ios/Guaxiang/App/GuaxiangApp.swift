@@ -20,6 +20,9 @@ struct GuaxiangApp: App {
                 .onAppear {
                     Appearance.stored.apply()
                     AchievementBannerCenter.shared.start()
+                    #if DEBUG
+                        Shots.run(model)
+                    #endif
                 }
                 // 支援對話：打開 app 時問一次多米有沒有新回覆（還沒送過訊息就不連網）
                 .task { await SupportChatSetup.refreshUnread() }
@@ -55,9 +58,14 @@ final class AppModel: ObservableObject {
     @Published var capture: ScanCapture?
     /// 打開報告時先停在「面相」的這一區，用完就清掉
     var openAt: ReportSection?
+    /// 這次打開的報告要不要播相書開卷。報告那一頁進來就清掉
+    private(set) var opening = false
+    /// 確認標註頁要用的東西，蓋印那半秒先在背景算好。沒有就到那一頁再算
+    private(set) var readyMarks: MarkSetup?
 
     let rules: Rules?
     let storage: Storage
+    private let openingLog = OpeningLog()
 
     var hasSaved: Bool { saved != nil }
 
@@ -73,6 +81,7 @@ final class AppModel: ObservableObject {
     /// 從首頁或報告按「開始掃描」「再掃一次」：回到最上層，推入掃描前
     func startOver() {
         capture = nil
+        readyMarks = nil
         answers = Answers()
         path = [.consent]
     }
@@ -88,6 +97,8 @@ final class AppModel: ObservableObject {
     func openSaved(at section: ReportSection? = nil) {
         guard let saved else { return }
         openAt = section
+        // 平常是 false：掃完那一次就播過了。只有掃完、報告還沒出來 app 就被關掉的那一份，這裡才會補播
+        opening = openingLog.isPending(saved.measurement.when)
         report = saved
         isSample = false
         path = [.report]
@@ -96,10 +107,17 @@ final class AppModel: ObservableObject {
     func openSample() {
         guard let rules else { return }
         openAt = nil
+        opening = false
         report = Report(measurement: Sample.measurement(rulesVersion: rules.version), rules: rules)
         isSample = true
         path = [.report]
         Achievements.mark(AchievementCatalog.Counter.sample)
+    }
+
+    /// 報告那一頁進來了：開卷算播過，同一份不再播
+    func reportShown() {
+        opening = false
+        if !isSample { openingLog.opened() }
     }
 
     /// 從報告回上一頁（旁白的返回手勢用）
@@ -107,8 +125,11 @@ final class AppModel: ObservableObject {
         if path.last == .report { path.removeLast() }
     }
 
-    func scanFinished(_ result: ScanCapture) {
+    func scanFinished(_ result: ScanCapture, marks: MarkSetup? = nil) {
+        // 已經離開掃描頁、或這次已經往下走過了：不再推頁
+        guard path.last == .scan else { return }
         capture = result
+        readyMarks = marks
         // 照片上找得到眉心和下巴才進確認標註頁（拉髮際線、拖點）；找不到就直接出報告（三段寫沒看）
         if result.best.image != nil, result.best.glabella != nil, result.best.chin != nil {
             path.append(.hairline)
@@ -163,6 +184,10 @@ final class AppModel: ObservableObject {
         saved = r
         report = r
         isSample = false
+        openingLog.scanned(measurement.when)
+        opening = true
+        // 「拿到新印章」等開卷播完再滑下來（ReportView 放行）
+        AchievementBannerCenter.shared.hold()
         // 掃描那幾頁拿掉，返回直接回首頁
         path = [.report]
         Achievements.count(AchievementCatalog.Counter.scans)
@@ -175,6 +200,8 @@ final class AppModel: ObservableObject {
         saved = nil
         photo = nil
         capture = nil
+        readyMarks = nil
+        opening = false
         isSample = false
         guard path.contains(.report) else {
             report = nil
@@ -210,7 +237,9 @@ struct RootView: View {
                 case .scan: ScanView()
                 case .hairline: ConfirmMarksView()
                 case .report:
-                    if let report = model.report { ReportView(report: report, openAt: model.openAt) }
+                    if let report = model.report {
+                        ReportView(report: report, openAt: model.openAt, opening: model.opening)
+                    }
                 }
             }
         }

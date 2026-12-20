@@ -370,30 +370,35 @@ private struct TocDivider: View {
     }
 }
 
-/// 印章：朱底白字宋體，裡面一圈白細線。報告封面和臉形那一頁用
+/// 印章：朱底白字宋體，裡面一圈白細線。報告封面、臉形那一頁、掃描收滿那一下用
 struct Seal: View {
     let text: String
+    /// 多大。其他的照比例跟著變，不給就是 64
+    var size: CGFloat = Seal.side
 
     var body: some View {
+        let k = size / Self.side
         Text(text)
-            .font(Theme.mark)
+            .font(k == 1 ? Theme.mark : Theme.serifBold(Self.fontSize * k, relativeTo: .largeTitle))
             .foregroundStyle(Theme.onAccent)
             .lineLimit(1)
             .minimumScaleFactor(0.5)
-            .frame(width: Self.size, height: Self.size)
+            .frame(width: size, height: size)
             .background(Theme.accent)
             .overlay {
-                RoundedRectangle(cornerRadius: Self.radius - Self.inset, style: .continuous)
-                    .strokeBorder(Theme.onAccent.opacity(Self.ringOpacity), lineWidth: Self.ring)
-                    .padding(Self.inset)
+                RoundedRectangle(cornerRadius: (Self.radius - Self.inset) * k, style: .continuous)
+                    .strokeBorder(Theme.onAccent.opacity(Self.ringOpacity), lineWidth: Self.ring * k)
+                    .padding(Self.inset * k)
             }
-            .clipShape(RoundedRectangle(cornerRadius: Self.radius, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: Self.radius * k, style: .continuous))
             .accessibilityHidden(true)
     }
 
     /// 設計稿 OverviewBook：64 點見方、圓角 10，裡面離邊 3 點畫一圈 2 點的白線（55%）。
     /// Theme 沒有對應的名字，先放這裡
-    private static let size: CGFloat = 64
+    static let side: CGFloat = 64
+    /// 跟 Theme.mark 的字一樣大
+    private static let fontSize: CGFloat = 36
     private static let radius: CGFloat = 10
     private static let inset: CGFloat = 3
     private static let ring: CGFloat = 2

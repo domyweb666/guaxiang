@@ -25,13 +25,21 @@ struct LineFace: View {
     let callouts: [Callout]
     let showZones: Bool
     let highlight: Part?
+    /// 相書開卷用：墨線、三段虛線各畫到幾成。平常都是 1，畫法跟沒有這兩個一樣
+    let inkDrawn: CGFloat
+    let zonesDrawn: CGFloat
     /// 標籤畫在 Canvas 裡，字的大小自己算好再給。跟著字級放大，到 Theme.markTextMax 為止，不然會蓋住臉
     @ScaledMetric(relativeTo: .caption) private var tagText: CGFloat = Theme.markText
 
-    init(callouts: [Callout] = [], showZones: Bool = true, highlight: Part? = nil) {
+    init(
+        callouts: [Callout] = [], showZones: Bool = true, highlight: Part? = nil, inkDrawn: CGFloat = 1,
+        zonesDrawn: CGFloat = 1
+    ) {
         self.callouts = callouts
         self.showZones = showZones
         self.highlight = highlight
+        self.inkDrawn = inkDrawn
+        self.zonesDrawn = zonesDrawn
     }
 
     var body: some View {
@@ -100,7 +108,8 @@ struct LineFace: View {
         let lines: [CGFloat?] = Sketch.zones.map { p(0, $0).y }
         var avoid: [CGRect] = []
         if showZones {
-            FaceMarkup.drawZones(context, lines: lines, from: zoneFrom, to: zoneTo, area: area, style: style)
+            FaceMarkup.drawZones(
+                context, lines: lines, from: zoneFrom, to: zoneTo, area: area, style: style, drawn: zonesDrawn)
             avoid = FaceMarkup.zoneLabels(context, lines: lines, to: zoneTo, area: area, style: style).map(\.box)
         }
 
@@ -152,16 +161,32 @@ struct LineFace: View {
             StrokeStyle(lineWidth: width * weight, lineCap: .round, lineJoin: .round)
         }
         let ink = GraphicsContext.Shading.color(Theme.ink)
+        let r = max(Sketch.pupil * scale, Sketch.pupilMin)
+        func pupil(_ c: CGPoint, _ r: CGFloat) {
+            let o = p(c.x, c.y)
+            context.fill(Path(ellipseIn: CGRect(x: o.x - r, y: o.y - r, width: r * 2, height: r * 2)), with: ink)
+        }
+        if inkDrawn < 1 {
+            // 開卷：同樣的筆畫照寫字的順序一筆一筆來，畫到一半的那幾筆只畫前面一段。瞳孔跟著那一隻眼睛一起出來
+            var eye = 0
+            for (k, s) in Sketch.writing.enumerated() {
+                let part = CGFloat(BookOpening.stroke(k, of: Sketch.writing.count, at: Double(inkDrawn)))
+                if part > 0 {
+                    let line = path([s.points], closed: s.closed).trimmedPath(from: 0, to: part)
+                    let color = Theme.ink.opacity(s.opacity)
+                    context.stroke(line, with: .color(color), style: pen(s.width))
+                    if s.closed, eye < Sketch.pupils.count { pupil(Sketch.pupils[eye], r * part) }
+                }
+                if s.closed { eye += 1 }
+            }
+            return
+        }
         context.stroke(path(Sketch.hair), with: .color(Theme.ink.opacity(Sketch.hairOpacity)), style: pen(Sketch.inkFine))
         context.stroke(path(Sketch.outline), with: ink, style: pen(Sketch.inkLine))
         context.stroke(path(Sketch.eyes, closed: true), with: ink, style: pen(Sketch.inkLine))
         context.stroke(path(Sketch.brows), with: ink, style: pen(Sketch.inkBrow))
         context.stroke(path(Sketch.nostrils), with: ink, style: pen(Sketch.inkSmall))
-        let r = max(Sketch.pupil * scale, Sketch.pupilMin)
-        for c in Sketch.pupils {
-            let o = p(c.x, c.y)
-            context.fill(Path(ellipseIn: CGRect(x: o.x - r, y: o.y - r, width: r * 2, height: r * 2)), with: ink)
-        }
+        for c in Sketch.pupils { pupil(c, r) }
     }
 }
 
@@ -329,13 +354,18 @@ enum FaceMarkup {
         }.max() ?? 0
     }
 
+    /// drawn 是虛線從左往右拉到幾成，小字跟著變深；平常是 1
     static func drawZones(
-        _ context: GraphicsContext, lines: [CGFloat?], from minX: CGFloat, to maxX: CGFloat, area: CGRect, style: Style
+        _ context: GraphicsContext, lines: [CGFloat?], from minX: CGFloat, to maxX: CGFloat, area: CGRect, style: Style,
+        drawn: CGFloat = 1
     ) {
+        guard drawn > 0 else { return }
+        var context = context
+        let end = drawn >= 1 ? maxX : minX + (maxX - minX) * drawn
         for y in lines.compactMap({ $0 }) {
             var path = Path()
             path.move(to: CGPoint(x: minX, y: y))
-            path.addLine(to: CGPoint(x: maxX, y: y))
+            path.addLine(to: CGPoint(x: end, y: y))
             if let halo = style.halo {
                 context.stroke(
                     path, with: .color(halo),
@@ -345,6 +375,7 @@ enum FaceMarkup {
                 path, with: .color(style.accent.opacity(Markup.zoneOpacity)),
                 style: StrokeStyle(lineWidth: style.zoneWidth, dash: Markup.zoneDash))
         }
+        if drawn < 1 { context.opacity = Double(drawn) }
         for label in zoneLabels(context, lines: lines, to: maxX, area: area, style: style) {
             let center = CGPoint(x: label.box.midX, y: label.box.midY)
             if let halo = style.halo {
@@ -603,4 +634,25 @@ private enum Sketch {
     ]
 
     static let pupils = [CGPoint(x: 169, y: 193), CGPoint(x: 233, y: 193)]
+
+    /// 開卷時一筆一筆畫的順序：頭和臉、髮絲、耳朵、眉、眼、鼻、嘴、脖子。筆畫就是上面那些，沒有另外一份
+    struct Stroke {
+        let points: [CGFloat]
+        let width: CGFloat
+        var opacity: Double = 1
+        var closed = false
+    }
+
+    static let writing: [Stroke] = {
+        var out: [Stroke] = []
+        for s in outline[0..<3] { out.append(Stroke(points: s, width: inkLine)) }
+        for s in hair { out.append(Stroke(points: s, width: inkFine, opacity: hairOpacity)) }
+        for s in outline[3..<5] { out.append(Stroke(points: s, width: inkLine)) }
+        for s in brows { out.append(Stroke(points: s, width: inkBrow)) }
+        for s in eyes { out.append(Stroke(points: s, width: inkLine, closed: true)) }
+        out.append(Stroke(points: outline[5], width: inkLine))
+        for s in nostrils { out.append(Stroke(points: s, width: inkSmall)) }
+        for s in outline[6...] { out.append(Stroke(points: s, width: inkLine)) }
+        return out
+    }()
 }

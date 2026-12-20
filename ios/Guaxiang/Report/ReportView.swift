@@ -45,6 +45,7 @@ enum ReportSection: String, Hashable, CaseIterable {
 /// 報告：上半部照片滿版、不捲動，下半部是一直在的懸浮視窗（QC-0006 第 3 筆，多米 2026-11-24 選 A）。
 struct ReportView: View {
     @EnvironmentObject private var model: AppModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let report: Report
     @State private var tab = ReportTab.face
     /// 「面相」那一頁捲到哪一區
@@ -55,9 +56,15 @@ struct ReportView: View {
     @State private var windowUp = false
     /// 視窗裡有推入的頁
     @State private var pushed = false
+    /// 相書開卷：播到哪裡、墨線和虛線各畫到幾成
+    @State private var opening: BookOpening
+    @State private var ink: CGFloat = 0
+    @State private var zones: CGFloat = 0
+    @State private var openingTask: Task<Void, Never>?
 
-    init(report: Report, openAt: ReportSection? = nil) {
+    init(report: Report, openAt: ReportSection? = nil, opening: Bool = false) {
         self.report = report
+        _opening = State(initialValue: BookOpening(plays: opening))
         // 指定了運勢、五官、三段、流年的哪一區：分段鈕先停在那一區
         if let openAt, ReportSection.onFacePage.contains(openAt) {
             _section = State(initialValue: openAt)
@@ -71,6 +78,13 @@ struct ReportView: View {
                 Theme.canvas
                 top(stage)
                     .frame(width: stage.fill.size.width, height: stage.fill.size.height)
+                // 蓋在照片上面：淡掉就接到這份報告平常的樣子。返回鈕在導覽列，蓋不到
+                if opening.covered, !reduceMotion {
+                    OpeningCover(when: report.measurement.when, fill: stage.fill, ink: ink, zones: zones)
+                        .contentShape(Rectangle())
+                        .onTapGesture(perform: skipOpening)
+                        .transition(.opacity)
+                }
             }
             .ignoresSafeArea()
         }
@@ -80,20 +94,18 @@ struct ReportView: View {
             PageLifecycle(
                 // 視窗左邊露出的那一條滑下去是外層的返回。視窗裡還有上一頁可以回時先停掉，不然整份報告會被關掉
                 blocksBack: pushed && windowUp,
-                onShow: {
-                    pageOn = true
-                    windowUp = true
-                    if !model.isSample { Achievements.day(AchievementCatalog.Counter.reportDays) }
-                },
-                onLeave: {
-                    pageOn = false
-                    windowUp = false
-                    pushed = false
-                }
+                onShow: pageShown,
+                onLeave: pageLeft,
+                onBackDrag: backDragged
             )
             .frame(width: 0, height: 0)
             .accessibilityHidden(true)
         )
+        // 正常離開由 pageLeft 收尾。這裡接住「還沒滑完就退回去」，不然新印章那一條會一直等不到放行
+        .onDisappear {
+            openingTask?.cancel()
+            AchievementBannerCenter.shared.release()
+        }
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
         .sheet(isPresented: $windowUp, onDismiss: reopen) {
@@ -107,6 +119,59 @@ struct ReportView: View {
                 .presentationBackground { WindowBackground() }
                 .interactiveDismissDisabled()
         }
+    }
+
+    // MARK: 進來、離開、相書開卷
+
+    private func pageShown() {
+        pageOn = true
+        model.reportShown()
+        if opening.pageShown(still: reduceMotion) { playOpening() } else { showWindow() }
+        if !model.isSample { Achievements.day(AchievementCatalog.Counter.reportDays) }
+    }
+
+    private func pageLeft() {
+        // 先停掉開卷，視窗才不會在離開之後冒出來。封面不動，跟著這一頁滑出去
+        openingTask?.cancel()
+        pageOn = false
+        windowUp = false
+        pushed = false
+        AchievementBannerCenter.shared.release()
+    }
+
+    /// 開卷播到一半從左緣往回滑：先停住。滑回來取消就直接看報告，真的離開由 pageLeft 收尾
+    private func backDragged(_ dragging: Bool) {
+        if dragging { openingTask?.cancel() } else { skipOpening() }
+    }
+
+    /// 報告視窗只從這裡升起來，人不在這一頁就不升
+    private func showWindow() {
+        guard pageOn else { return }
+        windowUp = true
+        AchievementBannerCenter.shared.release()
+    }
+
+    /// 畫臉 → 拉虛線 → 封面淡掉 → 視窗升起來。中間被取消就停在原地，後面的都不做
+    private func playOpening() {
+        openingTask?.cancel()
+        openingTask = Task { @MainActor in
+            withAnimation(.easeInOut(duration: Theme.openingInk)) { ink = 1 }
+            guard await Beat.rest(Theme.openingInk) else { return }
+            withAnimation(.easeOut(duration: Theme.openingZones)) { zones = 1 }
+            guard await Beat.rest(Theme.openingZones + Beat.linger) else { return }
+            withAnimation(.easeInOut(duration: Theme.openingFade)) { opening.reveal() }
+            guard await Beat.rest(Theme.openingFade) else { return }
+            opening.finish()
+            showWindow()
+        }
+    }
+
+    /// 點一下封面：馬上跳到最後。這一頁還在滑進來就先收封面，視窗等 pageShown 升
+    private func skipOpening() {
+        guard opening.stage != .done else { return }
+        openingTask?.cancel()
+        withAnimation(.easeOut(duration: Theme.openingSkip)) { opening.finish() }
+        showWindow()
     }
 
     /// 還在這一頁，視窗卻被系統收掉：再升起來，不然這一頁就沒東西可看

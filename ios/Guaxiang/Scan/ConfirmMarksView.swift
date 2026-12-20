@@ -98,7 +98,7 @@ struct ConfirmMarksView: View {
     }
 
     private func prepare() {
-        guard setup == nil, let best = model.capture?.best, let ready = MarkSetup(best) else { return }
+        guard setup == nil, let best = model.capture?.best, let ready = model.readyMarks ?? MarkSetup(best) else { return }
         setup = ready
         draft = MarkDraft(lineY: ready.startLine, edits: MarkEdits(reach: ready.reach), selected: nil)
     }

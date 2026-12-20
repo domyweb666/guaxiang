@@ -69,6 +69,7 @@ final class Storage {
         File.allCases.forEach(remove)
         UserDefaults.standard.removeObject(forKey: Keys.aiConsent)
         UserDefaults.standard.removeObject(forKey: Keys.questionsAsked)
+        UserDefaults.standard.removeObject(forKey: Keys.openingPending)
         Keychain.delete(Keys.devAPIKey)
         Keychain.delete(Keys.devBridge)
     }
@@ -76,6 +77,8 @@ final class Storage {
     enum Keys {
         static let aiConsent = "ai.consent"
         static let questionsAsked = "ask.count"
+        /// 掃完還沒開過卷的那一份報告（OpeningLog）
+        static let openingPending = "report.opening"
         static let devAPIKey = "dev.anthropic.key"
         static let devBridge = "dev.claude.bridge"
     }
