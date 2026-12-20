@@ -1,7 +1,7 @@
-# Handoff: 掃描收滿蓋印、相書開卷寫完，沒打包，等多米決定
+# Handoff: 掃描收滿蓋印、相書開卷送 TestFlight，等多米真機看
 
 > 產出時間：2026-12-20。分支 `feat-20261220-scan-seal`（從 `feat-20261220-update-notice` 長出來，已併入它的最後一版 bf058a7），工作區 `E:/瓜相/guaxiang/.claude/worktrees/scan-seal`，還沒合併
-> TestFlight 上的 0.2.0 (21) 是更新提示那一版，沒有這裡的東西
+> 多米 12/21 說打包。build 號＝這個 commit 的 TestFlight workflow run number。0.2.0 (21) 是更新提示那一版，沒有這裡的東西
 > 需求在 `docs/handoff/game-ux-changes.md`，自己決定的事在 `.vibe/代決清單.md` 181–198
 
 ## 這次做了什麼
@@ -35,7 +35,6 @@
 
 ## 等多米決定
 
-- 要不要打包
 - 開著「減少動態效果」時，收滿那一下震動留著還是也關掉（代決 188）
 
 ---
