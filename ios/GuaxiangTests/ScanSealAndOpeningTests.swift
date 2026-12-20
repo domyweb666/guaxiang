@@ -199,3 +199,23 @@ final class ScanToReportTests: XCTestCase {
         XCTAssertFalse(model.opening)
     }
 }
+
+/// 掃描的進度圈要貼著直的橢圓框，從正上方順時針走
+final class ScanRingTests: XCTestCase {
+    private let rect = CGRect(x: 10, y: 20, width: 300, height: 400)
+
+    func testRingFitsTheFrame() {
+        let box = ScanRing().path(in: rect).boundingRect
+        XCTAssertEqual(box.minX, rect.minX, accuracy: 1)
+        XCTAssertEqual(box.maxX, rect.maxX, accuracy: 1)
+        XCTAssertEqual(box.minY, rect.minY, accuracy: 1)
+        XCTAssertEqual(box.maxY, rect.maxY, accuracy: 1)
+    }
+
+    func testRingStartsAtTheTopAndGoesRight() {
+        let quarter = ScanRing().path(in: rect).trimmedPath(from: 0, to: 0.2).boundingRect
+        XCTAssertEqual(quarter.minX, rect.midX, accuracy: 1)
+        XCTAssertEqual(quarter.minY, rect.minY, accuracy: 1)
+        XCTAssertGreaterThan(quarter.maxX, rect.midX + 50)
+    }
+}

@@ -48,7 +48,10 @@ final class AchievementBannerCenter {
         hideTask?.cancel()
         state.list = list
         let w = window ?? makeWindow(scene)
-        let top = scene.windows.first { $0.isKeyWindow }?.safeAreaInsets.top ?? 0
+        let main = scene.windows.first { $0.isKeyWindow }
+        let top = main?.safeAreaInsets.top ?? 0
+        // 這個小視窗是後來才開的，設定裡選的淺色深色要自己跟上
+        w.overrideUserInterfaceStyle = main?.overrideUserInterfaceStyle ?? .unspecified
         w.frame = CGRect(x: 0, y: 0, width: scene.coordinateSpace.bounds.width, height: top + Self.height)
         w.isHidden = false
         window = w

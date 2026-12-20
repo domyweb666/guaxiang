@@ -165,22 +165,25 @@ struct ScanView: View {
                 Ellipse()
                     .stroke(ScanColor.track, lineWidth: 6)
                     .padding(Theme.group)
-                Ellipse()
+                ScanRing()
                     .trim(from: 0, to: progress)
                     .stroke(
                         session.isGood ? ScanColor.good : ScanColor.ring,
                         style: StrokeStyle(lineWidth: 6, lineCap: .round)
                     )
-                    .rotationEffect(.degrees(-90))
                     .padding(Theme.group)
                     .animation(reduceMotion ? nil : Theme.change, value: session.count)
                 // 一直都在、平常透明：印才有「從大壓下來」的動畫。顏色固定用淺色那組朱紅，跟這一頁一樣不分深淺色
-                Seal(text: "相", size: Theme.stampSize)
-                    .dynamicTypeSize(.large)
-                    .environment(\.colorScheme, .light)
-                    .rotationEffect(.degrees(Theme.badgeTilt))
-                    .scaleEffect(stamped ? 1 : Theme.stampFrom)
-                    .opacity(stamped ? 1 : 0)
+                // 字放很大時框會變小，印跟著縮，不然會蓋到下面的「100%」
+                GeometryReader { box in
+                    Seal(text: "相", size: min(Theme.stampSize, box.size.width * Theme.stampShare))
+                        .dynamicTypeSize(.large)
+                        .environment(\.colorScheme, .light)
+                        .rotationEffect(.degrees(Theme.badgeTilt))
+                        .scaleEffect(stamped ? 1 : Theme.stampFrom)
+                        .opacity(stamped ? 1 : 0)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
             }
             .aspectRatio(3.0 / 4.0, contentMode: .fit)
             .padding(.horizontal, Theme.section)
@@ -235,6 +238,17 @@ struct ScanView: View {
                 .opacity(finishedLook ? 0 : 1)
                 .accessibilityHidden(finishedLook)
         }
+    }
+}
+
+/// 進度圈：貼著橢圓框，從正上方順時針畫。
+/// 不能拿 Ellipse 轉 90 度，直的橢圓會變成橫的，超出螢幕
+struct ScanRing: Shape {
+    func path(in rect: CGRect) -> Path {
+        var circle = Path()
+        circle.addArc(center: .zero, radius: 0.5, startAngle: .degrees(-90), endAngle: .degrees(270), clockwise: false)
+        return circle.applying(
+            CGAffineTransform(translationX: rect.midX, y: rect.midY).scaledBy(x: rect.width, y: rect.height))
     }
 }
 

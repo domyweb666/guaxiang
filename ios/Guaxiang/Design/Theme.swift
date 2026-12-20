@@ -169,6 +169,8 @@ enum Theme {
 
     /// 「相」字朱印多大
     static let stampSize: CGFloat = 120
+    /// 最多佔掃描框寬度的幾成
+    static let stampShare: CGFloat = 0.42
     /// 從多大壓下來、壓多久。壓到底那一刻震一下
     static let stampFrom: CGFloat = 1.5
     static let stampDrop: Double = 0.14

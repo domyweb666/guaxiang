@@ -119,8 +119,11 @@ final class ScanSealShots: XCTestCase {
         XCTAssertTrue(done.waitForExistence(timeout: 60))
         let over = Date().addingTimeInterval(34)
         XCUIDevice.shared.press(.home)
-        wait(20, "沒有切到背景") { app.state != .runningForeground }
-        app.activate()
+        // app.state 在這裡不會變（錄影看得到已經回主畫面），改看主畫面的圖示，再點它回來
+        let icon = XCUIApplication(bundleIdentifier: "com.apple.springboard").icons["瓜相"]
+        wait(20, "沒有切到背景") { icon.exists && icon.isHittable }
+        sleep(1)
+        icon.tap()
         let next = button("點一下繼續")
         XCTAssertTrue(next.waitForExistence(timeout: 20), "回來之後沒有等人點")
         shot("4-held")

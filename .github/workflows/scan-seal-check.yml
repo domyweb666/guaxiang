@@ -62,6 +62,9 @@ jobs:
                   UITests: [test]
               test:
                 targets: [UITests]
+                # 過了也留錄影，動畫要用看的
+                deleteScreenshotsWhenEachTestSucceeds: false
+                preferredScreenCaptureFormat: screenRecording
           YML
           xcodebuild -version
           "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate --spec shots.yml
