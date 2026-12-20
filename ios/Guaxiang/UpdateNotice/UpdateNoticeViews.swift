@@ -42,7 +42,7 @@ private struct UpdateNoticeModifier: ViewModifier {
             }
             .sheet(item: $notice.whatsNew) { release in
                 WhatsNewSheet(release: release, appName: notice.config.appName, style: style) {
-                    notice.whatsNew = nil
+                    notice.dismissWhatsNew()
                 }
             }
             .onAppear {

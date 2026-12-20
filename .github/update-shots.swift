@@ -51,7 +51,36 @@ final class UpdateShots: XCTestCase {
     private func simulate(_ title: String) {
         let row = button(title)
         scroll(to: row)
+        // 捲過頭時按鈕會停在標題列後面，點下去點到標題列：往回拉到看得見的地方
+        let bar = app.navigationBars["設定"]
+        let top = bar.exists ? bar.frame.maxY : 130
+        var tries = 0
+        while row.frame.minY < top + 8, tries < 8 {
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.65))
+            from.press(forDuration: 0.1, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 90)))
+            sleep(1)
+            tries += 1
+        }
+        XCTAssertGreaterThanOrEqual(row.frame.minY, top, "按鈕還在標題列後面")
         row.tap()
+    }
+
+    /// 更新後第一次打開，按「好」要收掉。重複 8 次，每次都記結果，最後一起判
+    func test6DismissRepeated() {
+        var stuck: [String] = []
+        for round in 1...8 {
+            launch(["-updateNotice.lastOpenedVersion", "0.1.0"])
+            XCTAssertTrue(whatsNewTitle.waitForExistence(timeout: 30))
+            sleep(1)
+            app.buttons["好"].tap()
+            if !whatsNewTitle.waitForNonExistence(timeout: 5) {
+                app.buttons["好"].tap()
+                let second = whatsNewTitle.waitForNonExistence(timeout: 5)
+                stuck.append("第 \(round) 次沒收，再按一下\(second ? "收了" : "還是沒收")")
+            }
+            app.terminate()
+        }
+        XCTAssertEqual(stuck, [])
     }
 
     /// 全新安裝不跳新功能，重開也不跳；從舊版更新上來跳一次，再開就沒有

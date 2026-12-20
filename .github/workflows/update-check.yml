@@ -22,30 +22,6 @@ env:
   SIMULATOR: "platform=iOS Simulator,name=iPhone 17"
 
 jobs:
-  release:
-    # 截圖在跑的時候不佔機器也沒關係，兩個互不相干
-    runs-on: macos-26
-    timeout-minutes: 30
-    defaults:
-      run:
-        working-directory: ios
-    steps:
-      - uses: actions/checkout@v4
-      - name: 正式版設定編得過（不簽章、不上傳），說明檔沒混進 App
-        run: |
-          curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" \
-            "https://github.com/yonaskolb/XcodeGen/releases/download/${XCODEGEN_VERSION}/xcodegen.zip"
-          echo "${XCODEGEN_SHA256}  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
-          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
-          "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate --spec project.yml
-          xcodebuild build -project Guaxiang.xcodeproj -scheme Guaxiang -configuration Release \
-            -destination 'generic/platform=iOS' -derivedDataPath DerivedData \
-            CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/build.log" 2>&1 \
-            || { grep -E "error:|BUILD" "$RUNNER_TEMP/build.log" | sort -u | head -60; exit 1; }
-          APP=DerivedData/Build/Products/Release-iphoneos/Guaxiang.app
-          ls "$APP"
-          if find "$APP" -name 'README*' | grep .; then exit 1; fi
-
   screens:
     runs-on: macos-26
     timeout-minutes: 60
@@ -123,6 +99,18 @@ jobs:
           tail -60 "$OUT/app.log"
           xcrun xcresulttool export attachments --path "$RUNNER_TEMP/r.xcresult" --output-path "$OUT/raw" || true
           exit $FAIL
+
+      - name: 正式版設定編得過，說明檔沒混進 App
+        if: ${{ always() && matrix.mode == 'large' }}
+        run: |
+          "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate --spec project.yml
+          xcodebuild build -project Guaxiang.xcodeproj -scheme Guaxiang -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath DerivedRelease \
+            CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/release.log" 2>&1 \
+            || { grep -E "error:|BUILD" "$RUNNER_TEMP/release.log" | sort -u | head -60; exit 1; }
+          APP=DerivedRelease/Build/Products/Release-iphoneos/Guaxiang.app
+          ls "$APP"
+          if find "$APP" -name 'README*' | grep .; then exit 1; fi
 
       - if: always()
         uses: actions/upload-artifact@v4

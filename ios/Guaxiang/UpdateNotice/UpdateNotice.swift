@@ -72,6 +72,12 @@ final class UpdateNotice {
         log.info("從 \(last, privacy: .public) 更新上來，有新功能可顯示：\(self.whatsNew != nil)")
     }
 
+    /// 新功能頁按了「好」
+    func dismissWhatsNew() {
+        log.info("按了好，收起新功能頁")
+        whatsNew = nil
+    }
+
     private var currentRelease: WhatsNewRelease? {
         guard let current = UpdateNoticeVersion(currentVersion) else { return nil }
         return config.releases.first { UpdateNoticeVersion($0.version) == current && !$0.points.isEmpty }
