@@ -61,6 +61,8 @@ struct ReportView: View {
     @State private var pushed = false
     /// 相書開卷：播到哪裡、墨線和虛線各畫到幾成
     @State private var opening: BookOpening
+    /// 這一頁有沒有封面。進來時就定了，播完留著但看不見
+    @State private var hasCover: Bool
     @State private var ink: CGFloat = 0
     @State private var zones: CGFloat = 0
     @State private var openingTask: Task<Void, Never>?
@@ -68,6 +70,7 @@ struct ReportView: View {
     init(report: Report, openAt: ReportSection? = nil, opening: Bool = false) {
         self.report = report
         _opening = State(initialValue: BookOpening(plays: opening))
+        _hasCover = State(initialValue: opening)
         // 指定了運勢、五官、三段、流年的哪一區：分段鈕先停在那一區
         if let openAt, ReportSection.onFacePage.contains(openAt) {
             _section = State(initialValue: openAt)
@@ -82,11 +85,13 @@ struct ReportView: View {
                 top(stage)
                     .frame(width: stage.fill.size.width, height: stage.fill.size.height)
                 // 蓋在照片上面：淡掉就接到這份報告平常的樣子。返回鈕在導覽列，蓋不到
-                if opening.covered, !still {
+                // 用透明度淡掉，不用拿掉畫面的轉場：轉場在這裡不會動，會硬切成照片（錄影看到的）
+                if hasCover {
                     OpeningCover(when: report.measurement.when, fill: stage.fill, ink: ink, zones: zones)
                         .contentShape(Rectangle())
                         .onTapGesture(perform: skipOpening)
-                        .transition(.opacity)
+                        .opacity(opening.covered && !still ? 1 : 0)
+                        .allowsHitTesting(opening.covered && !still)
                 }
             }
             .ignoresSafeArea()
