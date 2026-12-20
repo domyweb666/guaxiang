@@ -6,6 +6,11 @@ struct GuaxiangApp: App {
     @StateObject private var model = AppModel()
     @Environment(\.scenePhase) private var scenePhase
 
+    init() {
+        // 比對上次開的版本。要在任何成就、存檔之前，才分得出全新安裝和更新
+        UpdateNoticeSetup.recordLaunch()
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()
@@ -253,6 +258,9 @@ struct HomeView: View {
             .padding(.bottom, Theme.section)
         }
         .background(Theme.canvas.ignoresSafeArea())
+        // 「有新版本」的卡片和更新後的「新功能」頁只掛在首頁：掃描、看報告時不打擾。
+        // 寫在按鈕區前面，卡片才會停在「開始掃描」「再掃一次」上面，不蓋住它們
+        .updateNotice(UpdateNoticeSetup.notice, style: UpdateNoticeSetup.style, bottomInset: Theme.group)
         // 按鈕區疊在捲動區下緣，捲到底最後一張卡會停在按鈕區上面，不會被蓋住（研究第二節問題 11、12）
         .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
         .toolbar {

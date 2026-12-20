@@ -12,7 +12,8 @@
 	        app 版本／build／iOS 版本／機型代號／語言送到 domyweb.org，給多米看和回覆。
 	        對話靠 app 自己產生的隨機代碼辨認（存在 Keychain），不要名字、信箱、帳號；
 	        但同一支手機的訊息都掛在同一串代碼底下，照 Apple 的定義不算去識別，所以四項都填連結身分（不用於追蹤）。
-	        沒用過支援對話的人，app 不會送出任何東西。
+	        沒用過支援對話的人，這條路不會送出任何東西。
+	     另外，首頁每天最多問一次 App Store 有沒有新版本（UpdateNotice/），只帶 bundle id 和國家，沒有使用者資料，不算收集。
 	     「其他使用者內容」兩條路共用一筆，原本問古書填不連結，加了支援對話後改成連結（較保守）。 -->
 	<key>NSPrivacyCollectedDataTypes</key>
 	<array>
@@ -69,7 +70,7 @@
 			</array>
 		</dict>
 	</array>
-	<!-- UserDefaults：@AppStorage 存 app 自己的設定（外觀、觸覺、成就、支援對話未讀數）→ CA92.1 -->
+	<!-- UserDefaults：@AppStorage 存 app 自己的設定（外觀、觸覺、成就、支援對話未讀數、更新提示的紀錄）→ CA92.1 -->
 	<key>NSPrivacyAccessedAPITypes</key>
 	<array>
 		<dict>

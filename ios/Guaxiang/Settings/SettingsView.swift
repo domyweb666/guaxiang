@@ -92,7 +92,10 @@ struct SettingsView: View {
                 }
                 divider
                 VeggieToggleRow(icon: "iphone.radiowaves.left.and.right", title: VeggieText.haptics, isOn: $haptics)
+                divider
+                UpdateNoticeToggleRow(notice: UpdateNoticeSetup.notice, style: UpdateNoticeSetup.style)
             }
+            Note(UpdateNoticeText.settingsFooter).padding(.horizontal, Theme.cardPad)
 
             group(VeggieText.data) {
                 if let saved = model.saved {
@@ -161,6 +164,18 @@ struct SettingsView: View {
                 }
             #endif
 
+            // 正式版（App Store 下載的）沒有這一區
+            if UpdateNotice.showsTestTools {
+                group(UpdateNoticeText.testTitle) {
+                    UpdateNoticeTestRows(
+                        notice: UpdateNoticeSetup.notice, style: UpdateNoticeSetup.style, simulate: backHomeThen
+                    ) {
+                        toast = UpdateNoticeText.testCleared
+                    }
+                }
+                Note(UpdateNoticeText.testFooter).padding(.horizontal, Theme.cardPad)
+            }
+
             VeggieFooter(config: config, logo: Image("Logo")) { toast = $0 }
                 .padding(.top, Theme.footerTop - Theme.section - Theme.group)
             if let toast { Note(toast).frame(maxWidth: .infinity) }
@@ -194,6 +209,15 @@ struct SettingsView: View {
             Text("手機裡的報告、照片、簡介、問答紀錄和拿到的印章會全部刪掉，app 回到第一次打開的樣子。已經買的完整版不受影響。")
         }
         .sheet(isPresented: $showPaywall) { PaywallView() }
+    }
+
+    /// 更新提示掛在首頁：先離開設定（在報告裡就離開報告），等那一頁滑完再做
+    private func backHomeThen(_ action: @escaping () -> Void) {
+        if embedded { model.closeReport() } else { dismiss() }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1))
+            action()
+        }
     }
 
     private var divider: some View {
