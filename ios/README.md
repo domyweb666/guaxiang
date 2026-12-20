@@ -14,6 +14,8 @@ SwiftUI 原生。這台 Windows 不能編 Swift，推上 GitHub 後由 Actions �
 | `Guaxiang/Report/` | 報告畫面 |
 | `Guaxiang/Ask/` | 問古書 |
 | `Guaxiang/Settings/` | 設定頁（VeggieKit）和開發工具 |
+| `Guaxiang/UpdateNotice/` | 更新提示：App Store 有新版本時提醒、更新後顯示新功能。規則在裡面的 README |
+| `Guaxiang/App/WhatsNew.swift` | 各版的新功能文字，每次發版在最上面加一段 |
 | `Guaxiang/Engine/MeshLocator.swift` | 從臉部網格的形狀自動找出量測點 |
 | `Guaxiang/Store/FacePhoto.swift`、`Guaxiang/Report/AnnotatedPhoto.swift` | 報告最上面的照片和標註 |
 | `GuaxiangTests/` | 單元測試；`Fixtures/parity.json` 是網頁版 JS 算出來的標準答案 |
@@ -27,6 +29,7 @@ SwiftUI 原生。這台 Windows 不能編 Swift，推上 GitHub 後由 Actions �
 |---|---|
 | `rules.json`、`index.html` 的算法 | `node ios/tools/make-fixtures.mjs`，重產標準答案 |
 | `prompt.js` | 把 `Guaxiang/Engine/Prompt.swift` 改成一樣（寫死的句子在 `AskReply.swift`），跑 `node ios/tools/check-prompt.mjs` 和上面那一行，再跑 `node ios/tools/ask-eval/run.mjs` |
+| 要發新版 | 升 `project.yml` 的 `MARKETING_VERSION`；想讓使用者更新後看到新功能，在 `Guaxiang/App/WhatsNew.swift` 加這一版 |
 | 圖示 | `python ios/tools/make-icons.py` |
 | 任何 Swift | commit、推功能分支，看 Actions 的 iOS CI |
 
