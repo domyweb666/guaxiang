@@ -8,7 +8,7 @@ struct GuaxiangApp: App {
 
     init() {
         // 比對上次開的版本。要在任何成就、存檔之前，才分得出全新安裝和更新
-        UpdateNoticeSetup.recordLaunch()
+        UpdateNoticeSetup.notice.recordLaunch()
     }
 
     var body: some Scene {
