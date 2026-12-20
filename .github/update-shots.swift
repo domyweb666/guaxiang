@@ -80,7 +80,7 @@ final class UpdateShots: XCTestCase {
         launch()
         openSettings()
         let toggle = app.switches["產品更新"]
-        scroll(to: toggle, above: 0.7)
+        scroll(to: toggle, above: 0.95)
         XCTAssertEqual(toggle.value as? String, "1", "預設要開")
         shot("2-toggle")
         simulate("模擬有新版本")
@@ -138,6 +138,19 @@ final class UpdateShots: XCTestCase {
             shot(name)
             app.terminate()
         }
+    }
+
+    /// 用過 app 的人（test3 看過範例，有成就紀錄）清掉紀錄再開：當作從舊版更新上來，新功能頁會再出現
+    func test5ClearThenReopen() {
+        launch()
+        openSettings()
+        let clear = button("清除更新提示紀錄")
+        scroll(to: clear)
+        clear.tap()
+        XCTAssertTrue(app.staticTexts["已清除，關掉 App 重開就會重來一次"].waitForExistence(timeout: 5))
+        app.terminate()
+        launch()
+        XCTAssertTrue(whatsNewTitle.waitForExistence(timeout: 15))
     }
 
     /// 按「前往 App Store」：卡片收掉。模擬器沒有 App Store，只看得到收掉

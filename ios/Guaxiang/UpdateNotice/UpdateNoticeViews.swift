@@ -78,6 +78,10 @@ private struct UpdateNoticeCard: View {
         }
         .background(style.surface, in: shape)
         .clipShape(shape)
+        // 深色時看不到陰影，後面又是同色的卡片：描一圈淡線才看得出邊
+        .overlay {
+            shape.strokeBorder(style.separator, lineWidth: 1).allowsHitTesting(false)
+        }
         .shadow(color: style.shadowColor, radius: style.shadowRadius, y: style.shadowY)
         .onAppear {
             AccessibilityNotification.Announcement(UpdateNoticeText.title + "，" + message).post()

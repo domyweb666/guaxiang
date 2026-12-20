@@ -16,10 +16,11 @@ App Store 有新版本時，app 裡跳一張可以關掉的卡片。更新完第
 
 單元測試在 `ios/GuaxiangTests/UpdateNoticeTests.swift`。
 
-從豆鍵 1.4.0 的 `App/UpdateNotice/` 搬過來（2026-12-20）。瓜相版改了三處，都在 `UpdateNoticeViews.swift`，搬回豆鍵也能用：
+從豆鍵 1.4.0 的 `App/UpdateNotice/` 搬過來（2026-12-20）。瓜相版改了四處，都在 `UpdateNoticeViews.swift`，搬回豆鍵也能用：
 
 - 查詢改用獨立的工作跑。瓜相掛在首頁，首頁會被推走，用 `.task` 會查到一半被取消。
 - 圖示欄跟著字級變寬，大字時跟 VeggieKit 的設定列對齊。
+- 提示卡描一圈淡線。深色時後面是同色的卡片，沒有線看不出邊。
 - `UpdateNoticeTestRows` 多一個 `simulate` 參數。瓜相的設定頁是跳出來的視窗，要先收掉才看得到提示。
 
 ## 規則

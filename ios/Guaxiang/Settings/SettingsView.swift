@@ -211,13 +211,28 @@ struct SettingsView: View {
         .sheet(isPresented: $showPaywall) { PaywallView() }
     }
 
-    /// 更新提示掛在首頁：先離開設定（在報告裡就離開報告），等那一頁滑完再做
+    /// 更新提示掛在首頁：先離開設定（在報告裡就離開報告），等視窗真的收完再做。
+    /// 還在收的時候就要跳下一頁，系統會把它丟掉，所以不等固定秒數
     private func backHomeThen(_ action: @escaping () -> Void) {
         if embedded { model.closeReport() } else { dismiss() }
         Task { @MainActor in
-            try? await Task.sleep(for: .seconds(1))
+            var tries = 0
+            repeat {
+                try? await Task.sleep(for: .milliseconds(100))
+                tries += 1
+            } while Self.somethingPresented && tries < 100
+            // 報告那一頁還要滑回首頁
+            try? await Task.sleep(for: .milliseconds(600))
             action()
         }
+    }
+
+    /// 首頁上面還有沒有跳出來的視窗（設定、報告視窗），收到一半也算有
+    private static var somethingPresented: Bool {
+        UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows)
+            .contains { $0.rootViewController?.presentedViewController != nil }
     }
 
     private var divider: some View {
