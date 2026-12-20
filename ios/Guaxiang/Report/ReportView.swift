@@ -46,6 +46,9 @@ enum ReportSection: String, Hashable, CaseIterable {
 struct ReportView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    /// 不播開卷：減少動態效果，或開著旁白（封面旁白碰不到，也就跳不過）
+    private var still: Bool { reduceMotion || voiceOver }
     let report: Report
     @State private var tab = ReportTab.face
     /// 「面相」那一頁捲到哪一區
@@ -79,7 +82,7 @@ struct ReportView: View {
                 top(stage)
                     .frame(width: stage.fill.size.width, height: stage.fill.size.height)
                 // 蓋在照片上面：淡掉就接到這份報告平常的樣子。返回鈕在導覽列，蓋不到
-                if opening.covered, !reduceMotion {
+                if opening.covered, !still {
                     OpeningCover(when: report.measurement.when, fill: stage.fill, ink: ink, zones: zones)
                         .contentShape(Rectangle())
                         .onTapGesture(perform: skipOpening)
@@ -126,7 +129,7 @@ struct ReportView: View {
     private func pageShown() {
         pageOn = true
         model.reportShown()
-        if opening.pageShown(still: reduceMotion) { playOpening() } else { showWindow() }
+        if opening.pageShown(still: still) { playOpening() } else { showWindow() }
         if !model.isSample { Achievements.day(AchievementCatalog.Counter.reportDays) }
     }
 
