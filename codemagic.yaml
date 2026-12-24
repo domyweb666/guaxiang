@@ -27,6 +27,15 @@ workflows:
           /tmp/xcodegen/bin/xcodegen generate --spec project.yml
           grep -q "rules.json in Resources" Guaxiang.xcodeproj/project.pbxproj
           grep -q "PrivacyInfo.xcprivacy in Resources" Guaxiang.xcodeproj/project.pbxproj
+      # 剛開機的 Mac 有時還沒列出模擬器，直接編譯會「找不到裝置」。先等到列出來、開好機再往下
+      - name: 等模擬器就緒
+        script: |
+          for i in $(seq 1 20); do
+            xcrun simctl list devices available | grep -q "iPhone 17 (" && break
+            echo "第 $i 次還沒看到 iPhone 17"; sleep 15
+          done
+          xcrun simctl list devices available
+          xcrun simctl bootstatus "iPhone 17" -b
       - name: 編譯模擬器版
         script: |
           cd ios
