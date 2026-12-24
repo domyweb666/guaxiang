@@ -136,15 +136,13 @@ final class EngineUnitTests: XCTestCase {
         }
         let mapper = PlaneMapper(pixels: pixels, face: pixels.map { Pt(x: $0.x, y: $0.y, z: 0) })
         for q in [UV(x: 0.5, y: 0.5), UV(x: 0, y: 0), UV(x: 0.37, y: 0.81), UV(x: 2, y: -1)] {
-            // 拆成兩步、型別寫明：串成一條的話，慢一點的機器編譯器會判超時
-            let distances: [Double] = pixels.map { p in
-                let dx: Double = p.x - q.x, dy: Double = p.y - q.y
-                return dx * dx + dy * dy
-            }
-            let order: [Int] = pixels.indices.sorted { (a: Int, b: Int) -> Bool in
-                distances[a] != distances[b] ? distances[a] < distances[b] : a < b
-            }
-            XCTAssertEqual(mapper.nearest(q), Array(order.prefix(12)), "\(q)")
+            let reference = pixels.indices
+                .map { (index: $0, d: (pixels[$0].x - q.x) * (pixels[$0].x - q.x) + (pixels[$0].y - q.y) * (pixels[$0].y - q.y)) }
+                .enumerated()
+                .sorted { $0.element.d != $1.element.d ? $0.element.d < $1.element.d : $0.offset < $1.offset }
+                .prefix(12)
+                .map(\.element.index)
+            XCTAssertEqual(mapper.nearest(q), Array(reference), "\(q)")
         }
     }
 
