@@ -7,7 +7,7 @@ workflows:
     instance_type: mac_mini_m2
     max_build_duration: 30
     environment:
-      xcode: "26.3"
+      xcode: "26.6" # 跟 GitHub 的 macos-26 同一版；26.3 的編譯器會把幾條長算式判超時
       vars:
         XCODEGEN_VERSION: "2.46.0"
         XCODEGEN_SHA256: "4d9e34b62172d645eed6457cac13fc222569974098ef4ee9c3368bedf0196806"
