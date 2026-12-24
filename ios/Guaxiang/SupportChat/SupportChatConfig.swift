@@ -111,6 +111,13 @@ enum SupportChatText {
     static let dismissNotice = "點一下收起"
     static let settingsFooter = "多米回覆之後，下次打開 app 這一列會亮起來。"
 
+    // 第一次傳送前的同意框（SupportChatConsent.swift）。寫的要跟隱私權政策一致
+    static let consentTitle = "傳送前先跟你說"
+    static let consentBody = "訊息會送到多米的網站 domyweb.org，文字再交給 Anthropic 的 Claude（AI）自動分類，圖不會拿去分類。"
+        + "多米找問題時，可能把對話和圖交給寫程式用的 AI 工具。\n\n按「先不要」就不會送出。"
+    static let consentYes = "同意並傳送"
+    static let consentNo = "先不要"
+
     // 「我的回報」清單頁
     static let newTicket = "回報新問題"
     static let sectionOpen = "處理中"

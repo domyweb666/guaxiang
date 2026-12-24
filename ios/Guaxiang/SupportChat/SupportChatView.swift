@@ -39,6 +39,8 @@ struct SupportChatView: View {
     @State private var pickedItem: PhotosPickerItem?
     @State private var preparingImage = false
     @State private var viewing: SupportChatViewedImage?
+    /// 第一次傳送前的同意框
+    @State private var askingConsent = false
     /// 算「今天」「昨天」用的現在時間；每次撈到、送出時更新，開著跨過午夜也會對
     @State private var now = Date()
     @FocusState private var typing: Bool
@@ -55,6 +57,10 @@ struct SupportChatView: View {
 
     private var draftBox: SupportChatDraftBox {
         SupportChatDraftBox(appSlug: config.appSlug)
+    }
+
+    private var consent: SupportChatConsent {
+        SupportChatConsent(appSlug: config.appSlug)
     }
 
     private var client: SupportChatClient {
@@ -104,6 +110,10 @@ struct SupportChatView: View {
             .onDisappear {
                 SupportChatUnread.chatIsOpen = false
             }
+            .modifier(SupportChatConsentAlert(asking: $askingConsent) {
+                consent.give()
+                send()
+            })
             .fullScreenCover(item: $viewing) { viewed in
                 SupportChatImageViewer(image: viewed.image)
             }
@@ -337,11 +347,15 @@ private extension SupportChatView {
         }
     }
 
-    /// 按下傳送：先放上畫面標「傳送中」，清掉輸入框，再送
+    /// 按下傳送：還沒同意過就先問；同意過的先放上畫面標「傳送中」，清掉輸入框，再送
     func send() {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         let picked = attachment
         guard !text.isEmpty || picked != nil, text.count <= SupportChatText.maxLength, !waitingForTicket else {
+            return
+        }
+        guard consent.given else {
+            askingConsent = true
             return
         }
         let item = thread.enqueue(text: text, jpeg: picked?.jpeg, preview: picked?.preview, at: Date())

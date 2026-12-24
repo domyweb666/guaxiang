@@ -22,11 +22,13 @@ API 契約在官網 repo 的 `docs/支援對話-API.md`。
 | `SupportChatRows.swift` | 泡泡、訊息列 |
 | `SupportChatInputBar.swift` | 輸入列 |
 | `SupportChatDraftBox.swift` | 打到一半的字：每張工單各存一份 |
+| `SupportChatConsent.swift` | 第一次傳送前的同意框（訊息會交給 AI 分類） |
 | `SupportChatListView.swift` | 「我的回報」清單頁、清單的一列 |
 | `SupportChatView.swift` | 一張工單的對話頁 |
 
 ## 幾個規則
 
+- 第一次按傳送前跳同意框，講明文字會交給 Anthropic 的 Claude 分類；沒同意就不送，也不連網。同意存在 `UserDefaults.standard`，鍵是 `supportChat.aiConsent.<app 代號>`。App Store 審查準則 5.1.2(i) 要求，搬到別款 app 不能拿掉。
 - 裝置代碼第一次送訊息時才產生，存在 Keychain（`kSecAttrAccessibleAfterFirstUnlock`，不同步到 iCloud，不放 App Group）。還沒送過訊息的人，撈清單、撈訊息、查未讀都不連網。
 - 一個代碼可以開好幾張工單。工單清單每次都向官網撈，app 不另外存。
 - 開新工單：送第一則時不帶 `conversation_id`，官網回的 `conversation.id` 就是新的那張，之後在這頁送、撈都帶它。第一則還沒送成功前，傳送鈕按不下去，免得多開一張。
