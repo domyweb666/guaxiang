@@ -17,7 +17,7 @@ struct FacePage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.group) {
-            Picker("面相分區", selection: $section) {
+            Picker("選要看哪一區", selection: $section) {
                 ForEach(ReportSection.onFacePage, id: \.self) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented)
@@ -62,7 +62,7 @@ struct FacePage: View {
     }
 
     @ViewBuilder private func shaky(_ unstable: Bool) -> some View {
-        if unstable { Note("這一項不太穩，只當參考", warn: true) }
+        if unstable { Note("這一項量得不太準，看看就好", warn: true) }
     }
 
     // MARK: 運勢
@@ -191,7 +191,7 @@ struct FacePage: View {
     /// 三段各自的長短是你的長相，不是古書寫的樣子：最長那段用墨色，其他用淡灰，不用朱
     private func segmentLine(_ s: SantingSegment, longest: Bool) -> some View {
         VStack(alignment: .leading, spacing: Theme.tight) {
-            Text("\(s.k)・\(s.lifeWord)").font(.subheadline.weight(longest ? .semibold : .regular))
+            Text("\(s.k)・\(s.life)").font(.subheadline.weight(longest ? .semibold : .regular))
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
                     Capsule().fill(Theme.fill)
@@ -234,13 +234,13 @@ struct FacePage: View {
                     }
                 }
             }
-            Note("古書看流年還要看氣色，這裡只看形狀。")
-            if model.isSample { Note("範例用 \(LiunianPlan.sampleAge) 歲來排。") }
+            Note("古書算的歲數，會比平常多一歲。古書還要看臉的顏色，這裡只看形狀。")
+            if model.isSample { Note("範例用 \(LiunianPlan.sampleAge) 歲來算。") }
         } else {
             Card {
                 CardBlock(divider: false) {
                     Text("填了生日，就能看今年和接下來十年走到臉上哪裡。").fixedSize(horizontal: false, vertical: true)
-                    Note("在下面的「設定」分頁填。生日只留在這支手機。")
+                    Note("到下面的「設定」填。生日只留在這支手機。")
                 }
             }
         }

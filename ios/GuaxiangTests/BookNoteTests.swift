@@ -88,7 +88,7 @@ final class BookNoteTests: XCTestCase {
         let rules = try loadRules()
         let report = try XCTUnwrap(reports(rules).first)
         XCTAssertEqual(report.shownOfficials.map(\.official.plain), ["眉毛", "眼睛", "鼻子", "嘴巴"])
-        XCTAssertEqual(Set(report.fortunes.map(\.palace.topic)), ["錢財", "整體運勢", "兄弟朋友"])
+        XCTAssertEqual(Set(report.fortunes.map(\.palace.topic)), ["錢財", "整體運氣", "兄弟朋友"])
         XCTAssertTrue(rules.cannotSee.contains { $0.plain == "耳朵" })
         XCTAssertEqual(report.unseenTopics.count, 8)
         for g in report.unseenTopics { XCTAssertFalse((g.why ?? "").isEmpty, g.topic) }
@@ -134,7 +134,7 @@ final class BookNoteTests: XCTestCase {
             }
         }
         let t = Tally([.pass, .unjudged, .fail, .edge, .unjudged])
-        XCTAssertEqual(t.sentence("項"), "1 項跟古書寫的相符・1 項不同・1 項在交界上・2 項沒看")
+        XCTAssertEqual(t.sentence("項"), "1 項跟古書寫的一樣・1 項不一樣・1 項在中間・2 項沒看")
     }
 
     /// 正面的字：沒有考試的詞、章節號、術語
@@ -172,7 +172,7 @@ final class BookNoteTests: XCTestCase {
             XCTAssertFalse(text.isEmpty)
             for term in terms { XCTAssertFalse(text.contains(term), "正面「\(text)」有術語「\(term)」") }
         }
-        XCTAssertEqual([Status.pass, .fail, .edge, .unjudged].map(\.word), ["相符", "不同", "在交界上", "沒看"])
+        XCTAssertEqual([Status.pass, .fail, .edge, .unjudged].map(\.word), ["一樣", "不一樣", "在中間", "沒看"])
     }
 
     /// 每一條都講古書說什麼、你怎樣；不再有「這一條對上了」「這句好處算在你身上」這種解釋句（多米 12/10）。

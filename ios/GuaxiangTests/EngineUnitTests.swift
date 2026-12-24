@@ -22,7 +22,7 @@ final class EngineUnitTests: XCTestCase {
         XCTAssertEqual(ScanGate.judge(i), .hint("拿下眼鏡，把臉放進框裡"))
         i = good
         i.faceCount = 2
-        XCTAssertEqual(ScanGate.judge(i), .hint("請確定畫面裡只有你"))
+        XCTAssertEqual(ScanGate.judge(i), .hint("畫面裡只能有你一個人"))
         i = good
         i.distance = 0.6
         XCTAssertEqual(ScanGate.judge(i), .hint("靠近一點"))
@@ -31,25 +31,25 @@ final class EngineUnitTests: XCTestCase {
         XCTAssertEqual(ScanGate.judge(i), .hint("遠一點"))
         i = good
         i.lumaMean = 60
-        XCTAssertEqual(ScanGate.judge(i), .hint("到光線充足的地方"))
+        XCTAssertEqual(ScanGate.judge(i), .hint("太暗了，到亮一點的地方"))
         i = good
         i.lumaMean = 230
-        XCTAssertEqual(ScanGate.judge(i), .hint("太亮了，避開直射光"))
+        XCTAssertEqual(ScanGate.judge(i), .hint("太亮了，不要讓光直接照到臉"))
         i = good
         i.lumaSideDiff = 0.4
-        XCTAssertEqual(ScanGate.judge(i), .hint("一邊臉太暗，請面向光源"))
+        XCTAssertEqual(ScanGate.judge(i), .hint("一邊臉太暗，把臉轉向亮的地方"))
         i = good
         i.yaw = -9
-        XCTAssertEqual(ScanGate.judge(i), .hint("請正對鏡頭"))
+        XCTAssertEqual(ScanGate.judge(i), .hint("臉要正正看著鏡頭"))
         i = good
         i.pitch = 9
-        XCTAssertEqual(ScanGate.judge(i), .hint("不要抬頭或低頭，手機拿到眼睛高度"))
+        XCTAssertEqual(ScanGate.judge(i), .hint("不要抬頭或低頭，手機拿到跟眼睛一樣高"))
         i = good
         i.roll = 6
         XCTAssertEqual(ScanGate.judge(i), .hint("頭不要歪"))
         i = good
         i.smile = 0.5
-        XCTAssertEqual(ScanGate.judge(i), .hint("放鬆表情，不用笑"))
+        XCTAssertEqual(ScanGate.judge(i), .hint("臉放輕鬆，不用笑"))
     }
 
     func testGateSkipsBlinkSilently() {

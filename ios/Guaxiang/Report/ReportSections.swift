@@ -12,7 +12,7 @@ struct ReportSectionView: View {
     var body: some View {
         Page {
             VStack(alignment: .leading, spacing: Theme.group) {
-                if model.isSample { Note("範例報告：數字是假的，不是你的臉。", warn: true).padding(.horizontal, Theme.tight) }
+                if model.isSample { Note("這是範例：數字是假的，不是你的臉。", warn: true).padding(.horizontal, Theme.tight) }
                 if section.locked {
                     LockedSection(section: section)
                 } else {
@@ -80,7 +80,7 @@ struct ReportSectionView: View {
                 Text("古書說，\(type.plainLine)")
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                if wx.weak { Note("這一項不太穩，只當參考", warn: true) }
+                if wx.weak { Note("這一項量得不太準，看看就好", warn: true) }
             }
             .frame(maxWidth: .infinity)
         }
@@ -90,7 +90,7 @@ struct ReportSectionView: View {
 
     @ViewBuilder private var othersSection: some View {
         if report.others.isEmpty {
-            Card { CardBlock(divider: false) { Text("這次沒有對上其他古書說法。") } }
+            Card { CardBlock(divider: false) { Text("這次沒有別的古書說到你。") } }
         }
         ForEach(report.others) { r in
             Card {
@@ -104,7 +104,7 @@ struct ReportSectionView: View {
                         Spacer(minLength: 0)
                     }
                     Text(r.goodLine ?? r.baihua).fixedSize(horizontal: false, vertical: true)
-                    if r.experimental == true { Note("實驗項目，只當參考", warn: true) }
+                    if r.experimental == true { Note("這一項還在試，看看就好", warn: true) }
                 }
             }
         }
@@ -143,9 +143,9 @@ struct ReportSectionView: View {
     /// 掃描前選了不看的：哪一塊、為什麼。總覽目錄「這次沒看的」的項數也算這幾項
     static func skippedList(_ m: Measurement) -> [(String, String)] {
         var out: [(String, String)] = []
-        if !m.hasHair { out.append(("臉的上段", "沒有拉髮際線")) }
-        if m.answers.browTattoo { out.append(("眉毛、兩眉中間", "你勾了紋眉或修眉")) }
-        if m.answers.noseSurgery { out.append(("鼻子", "你勾了鼻子動過")) }
+        if !m.hasHair { out.append(("臉的上段", "沒有拉頭髮線")) }
+        if m.answers.browTattoo { out.append(("眉毛、兩眉中間", "你說眉毛紋過或修過")) }
+        if m.answers.noseSurgery { out.append(("鼻子", "你說鼻子動過")) }
         return out
     }
 
@@ -171,8 +171,8 @@ struct LockedSection: View {
             CardBlock(divider: false) {
                 Label("\(section.title)在完整版裡", systemImage: "lock")
                     .font(.headline)
-                Text("完整版有運勢、臉的三段、其他古書說法，問古書 \(Paywall.includedQuestions) 題，再掃幾次都會出完整報告。")
-                Note("一次付清，這支 Apple ID 之後都能用。")
+                Text("完整版可以看運氣、臉的三段、古書還說了什麼，還能問古書 \(Paywall.includedQuestions) 題。之後再掃幾次，都看得到完整的報告。")
+                Note("只要付一次錢，用這個 Apple ID 就可以一直用。")
             }
         }
     }
@@ -212,9 +212,9 @@ struct FaceDiagram: View {
             }
             .aspectRatio(box.width / box.height, contentMode: .fit)
             .frame(maxWidth: .infinity)
-            .accessibilityLabel("量測點的線條圖")
+            .accessibilityLabel("用點和線畫的臉")
         } else {
-            Note("線條圖只有剛掃完看得到，關掉 app 之後不留。")
+            Note("這張圖只有剛掃完看得到，關掉 app 就沒有了。")
         }
     }
 

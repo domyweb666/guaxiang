@@ -68,7 +68,7 @@ struct SettingsView: View {
                     Deferred { ProfileView() }
                 } label: {
                     VeggieRow(
-                        icon: "person", title: "簡介", value: filled == 0 ? "還沒填" : "填了 \(filled) 項", accessory: .push)
+                        icon: "person", title: "自我介紹", value: filled == 0 ? "還沒填" : "填了 \(filled) 個", accessory: .push)
                 }
             }
 
@@ -99,7 +99,7 @@ struct SettingsView: View {
 
             group(VeggieText.data) {
                 if let saved = model.saved {
-                    ShareLink(item: exportJSON(saved.measurement), preview: SharePreview("瓜相量測數字")) {
+                    ShareLink(item: exportJSON(saved.measurement), preview: SharePreview("瓜相量到的數字")) {
                         VeggieRow(icon: "square.and.arrow.up", title: VeggieText.exportData, value: "只有數字")
                     }
                     divider
@@ -192,13 +192,13 @@ struct SettingsView: View {
         // 清除問兩次，兩次的按鈕字不同（準則 3-3、5-26）。購買紀錄不動
         .confirmationDialog(
             model.saved == nil
-                ? "要清除報告、照片、簡介和問答紀錄嗎？"
-                : "要清除報告、照片、簡介和問答紀錄嗎？想留數字的話，先用上面的「匯出資料」。",
+                ? "要清掉報告、照片、自我介紹，還有問過的問題嗎？"
+                : "要清掉報告、照片、自我介紹，還有問過的問題嗎？想留數字的話，先用上面的「匯出資料」。",
             isPresented: $confirmErase, titleVisibility: .visible
         ) {
             Button("繼續清除", role: .destructive) { confirmEraseAgain = true }
         }
-        .alert("清掉就救不回來", isPresented: $confirmEraseAgain) {
+        .alert("清掉就找不回來了", isPresented: $confirmEraseAgain) {
             Button("永久刪除", role: .destructive) {
                 model.eraseAll()
                 // 在報告視窗裡的話，eraseAll 會自己離開報告
@@ -206,7 +206,7 @@ struct SettingsView: View {
             }
             Button("先不用", role: .cancel) {}
         } message: {
-            Text("手機裡的報告、照片、簡介、問答紀錄和拿到的印章會全部刪掉，app 回到第一次打開的樣子。已經買的完整版不受影響。")
+            Text("手機裡的報告、照片、自我介紹、問過的問題和拿到的印章，會全部刪掉，app 會變回第一次打開的樣子。買過的完整版還在。")
         }
         .sheet(isPresented: $showPaywall) { PaywallView() }
     }
@@ -271,26 +271,26 @@ struct PrivacyNoteView: View {
             Card {
                 CardBlock(divider: false) {
                     Text("只在這支手機上").font(.headline)
-                    Text("相機畫面、臉部網格、深度資料只在掃描當下用來算比例，算完就丟。只留最正的那一張照片和上面的標註位置，放在報告最上面。")
+                    Text("相機拍到的畫面、臉的立體形狀，只有掃描的時候拿來算，算完就丟掉。只留臉最正的那一張照片和上面的點，放在報告最上面。")
                 }
                 CardBlock {
                     Text("存在手機裡的").font(.headline)
-                    Text("上一次的照片和標註位置、量測數字、你填的簡介（含生日）、問答紀錄。照片鎖機的時候讀不到，也不會跟著 iCloud 備份走。按「清除所有資料」會全部刪掉。")
+                    Text("上一次的照片和上面的點、量到的數字、你填的自我介紹（還有生日）、問過的問題和回答。手機鎖住的時候，照片打不開；iCloud 備份也不會把照片帶走。按「清除所有資料」會全部刪掉。")
                 }
                 CardBlock {
-                    Text("會離開手機的").font(.headline)
-                    Text("「問古書」：你同意、按下送出之後，問題、前幾題的問答、簡介和這次量測結果的文字整理會傳給 AI（Anthropic 的 Claude）產生回答。生日只換算成年紀。照片和臉部座標不在裡面。")
+                    Text("會傳出手機的").font(.headline)
+                    Text("「問古書」：你同意、按了送出以後，你的問題、前面幾題的問題和回答、自我介紹、這次量到的結果，會用文字傳給 AI（Anthropic 公司的 Claude），請它寫回答。生日不傳，只傳年紀。照片和臉上每個點的位置也不傳。")
                     if consent {
-                        Button("撤回同意") { consent = false }.buttonStyle(.ghost)
-                        Note("撤回之後，下次問古書會再問你一次。已經傳出去的收不回來。")
+                        Button("不同意了") { consent = false }.buttonStyle(.ghost)
+                        Note("按了以後，下次問古書會再問你一次。已經傳出去的，拿不回來。")
                     } else {
-                        Note("你現在沒有同意，問古書不會傳東西出去。第一次問的時候會問你。")
+                        Note("你現在沒有同意，所以問古書不會傳東西出去。第一次問的時候，會先問你。")
                     }
-                    Text("「支援對話」：你寫訊息給多米時，寫的字、附上的截圖、App 版本、iOS 版本、機型代號和手機語言會送到多米的網站 domyweb.org。臉的照片和量測結果不會跟著送。")
+                    Text("「支援對話」：你寫訊息給多米的時候，寫的字、放的截圖、App 和 iOS 是第幾版、手機是哪一款、手機用什麼語言，會傳到多米的網站 domyweb.org。掃臉的照片和量到的結果不會一起傳。")
                 }
                 CardBlock {
-                    Text("不做的事").font(.headline)
-                    Text("不拿臉部資料打廣告、不做使用者分析、不接受上傳照片。")
+                    Text("這個 app 不會做的事").font(.headline)
+                    Text("不會拿你的臉去做廣告，不會收集你怎麼用這個 app，也不能放別的照片進來。")
                 }
             }
         }

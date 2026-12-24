@@ -146,12 +146,12 @@ final class AskTests: XCTestCase {
         XCTAssertEqual(book.cardTitle, "臉形・木形人")
         let measured = Evidence(id: "E3", title: "臉形：沒看", text: "這次量到的資料不夠，沒有看臉形。", key: "wuxing")
         XCTAssertNil(measured.bookSource)
-        XCTAssertEqual(measured.cardSource, "你的量測")
+        XCTAssertEqual(measured.cardSource, "這次量到的")
         let unseen = Evidence(id: "E1", title: "這次沒看到的東西", text: "這份報告只看臉的形狀。", key: "cannot")
         XCTAssertEqual(unseen.cardSource, "你的報告")
         XCTAssertEqual(unseen.cardTitle, "這次沒看到的東西")
         let palace = Evidence(
-            id: "E9", title: "十二件事（十二宮）・錢財（財帛宮）：量得到的部分相符", text: "出處：《麻衣相法》〈十二宮〉",
+            id: "E9", title: "十二件事（十二宮）・錢財（財帛宮）：量得到的部分一樣", text: "出處：《麻衣相法》〈十二宮〉",
             key: "gong-caibo")
         XCTAssertEqual(palace.cardTitle, "十二件事・錢財")
         XCTAssertEqual(palace.cardSource, "《麻衣相法》〈十二宮〉")
@@ -163,7 +163,7 @@ final class AskTests: XCTestCase {
             cited: ["gong-caibo", "guan-nose", "wuxing", "guan-eye", "gong-xiongdi"], host: "木", hasAge: false,
             hasSanting: false, palaceTopics: ["gong-caibo": "錢財", "gong-xiongdi": "兄弟朋友"],
             asked: ["古書怎麼看我的財運？"])
-        XCTAssertEqual(got, ["我的五官，哪幾項跟古書寫的相符？", "我是木形人是什麼意思？", "朋友那一項，古書怎麼說？"])
+        XCTAssertEqual(got, ["我的五官，哪幾個跟古書寫的一樣？", "我是木形人是什麼意思？", "古書怎麼說我的朋友？"])
         // 沒填生日、沒量三停：那兩題不出現
         XCTAssertTrue(
             AskSuggestions.followUps(
@@ -178,7 +178,7 @@ final class AskTests: XCTestCase {
                 + AskSuggestions.list(host: nil, hasAge: false, hasSanting: true, topics: ["搬家出國", "整體"]))
         let all = AskSuggestions.followUps(
             cited: ["wuxing", "guan", "santing", "cannot", "liunian", "gong-a", "gong-b", "gong-c"], host: "木",
-            hasAge: true, hasSanting: true, palaceTopics: ["gong-a": "兄弟朋友", "gong-b": "出外搬家", "gong-c": "整體運勢"],
+            hasAge: true, hasSanting: true, palaceTopics: ["gong-a": "兄弟朋友", "gong-b": "出門和搬家", "gong-c": "整體運氣"],
             asked: [], limit: 20)
         XCTAssertEqual(all.count, 9)
         for question in all { XCTAssertTrue(pool.contains(question), question) }
@@ -186,8 +186,8 @@ final class AskTests: XCTestCase {
 
     func testEvidencePutsPlainTextFirst() {
         let e = Evidence(
-            id: "E1", title: "", text: "位置：鼻子。\n古書：截筒懸膽。（白話：鼻子又直又高。）\n出處：《麻衣相法》", key: "")
-        XCTAssertEqual(e.readable.plain, ["位置：鼻子。", "白話：鼻子又直又高。"])
+            id: "E1", title: "", text: "位置：鼻子。\n古書：截筒懸膽。（意思是：鼻子又直又高。）\n出處：《麻衣相法》", key: "")
+        XCTAssertEqual(e.readable.plain, ["位置：鼻子。", "意思是：鼻子又直又高。"])
         XCTAssertEqual(e.readable.original, ["古書：截筒懸膽。", "出處：《麻衣相法》"])
     }
 

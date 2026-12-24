@@ -225,7 +225,7 @@ struct RootView: View {
             Group {
                 if model.rules == nil {
                     Page {
-                        PageTitle(title: "瓜相", lead: "規則庫讀不到，請重新安裝 app。")
+                        PageTitle(title: "瓜相", lead: "app 裡的資料讀不到，請重新安裝。")
                     }
                 } else {
                     HomeView()
@@ -361,7 +361,7 @@ struct HomeView: View {
     private var rescan: some View {
         VStack(spacing: Theme.item) {
             Button("再掃一次") { model.startOver() }.buttonStyle(.ghost)
-            Note("再掃會換成新的報告，舊的問答會清掉。").multilineTextAlignment(.center)
+            Note("再掃一次會換成新的報告，之前問過的問題也會清掉。").multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
     }
@@ -398,7 +398,7 @@ struct HomeView: View {
         Button { model.openSaved() } label: {
             VStack(alignment: .leading, spacing: Theme.group) {
                 HStack(alignment: .firstTextBaseline, spacing: Theme.item) {
-                    Text("你的相書").font(Theme.sectionTitle).foregroundStyle(Theme.ink)
+                    Text("你的報告書").font(Theme.sectionTitle).foregroundStyle(Theme.ink)
                     Spacer(minLength: 0)
                     Text(HomeView.dayText(r.measurement.when, now: today, weekday: false) + "掃的")
                         .font(.footnote)
@@ -570,7 +570,7 @@ struct HomeView: View {
                     Rectangle().fill(Theme.tocDivider).frame(height: Theme.hairline)
                     previewFace(notes)
                 }
-                Text("每一句都附古書原文").font(.caption).foregroundStyle(Theme.secondary)
+                Text("每一句都能看古書原本怎麼寫").font(.caption).foregroundStyle(Theme.secondary)
             }
             .multilineTextAlignment(.leading)
             .padding(.horizontal, Theme.screenMargin)
@@ -662,9 +662,9 @@ struct HomeView: View {
     }
 
     private static let promiseList = [
-        Promise(icon: "lock", text: "照片不離開\n你的手機"),
-        Promise(icon: "book.closed", text: "每一句都附\n古書出處"),
-        Promise(icon: "minus.circle", text: "看不到的地方\n直接告訴你")
+        Promise(icon: "lock", text: "照片只留在\n你的手機"),
+        Promise(icon: "book.closed", text: "每句話都有\n古書可以查"),
+        Promise(icon: "minus.circle", text: "看不到的\n會老實說")
     ]
 
     /// 一列三格（圖示在上、字在下）；輔助字級改成上下三列
@@ -754,7 +754,7 @@ struct ConsentView: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.group) {
-                    PageTitle(title: "掃描前", lead: "上面兩項打勾才能開始。下面兩項決定哪些部位不看。", pushed: true)
+                    PageTitle(title: "掃描前", lead: "上面兩個都打勾，才能開始。下面兩個，有的話再打開。", pushed: true)
                     // 範例報告那張線描臉（多米 2026-12-11：「畫得不錯，要放入掃描前」）：先看會量哪裡
                     Card {
                         CardBlock(divider: false) {
@@ -771,22 +771,22 @@ struct ConsentView: View {
                         CardBlock {
                             CheckRow(
                                 title: "我已經拿下眼鏡",
-                                detail: "鏡框會擋住眉尾和眼角，鏡片會讓眼睛看起來變大變小。隱形眼鏡可以戴。",
+                                detail: "鏡框會擋住眉毛和眼睛，鏡片會讓眼睛看起來變大或變小。隱形眼鏡可以戴。",
                                 isOn: $noGlasses)
                         }
                     }
-                    Note("有的話打開，那個部位就不看").padding(.top, Theme.section - Theme.group).padding(.horizontal, Theme.tight)
+                    Note("有的話就打開，那個地方就不看").padding(.top, Theme.section - Theme.group).padding(.horizontal, Theme.tight)
                     Card {
-                        Toggle("紋眉、霧眉，或眉毛修過很多", isOn: $model.answers.browTattoo)
+                        Toggle("眉毛紋過，或修掉很多", isOn: $model.answers.browTattoo)
                             .padding(.horizontal, Theme.cardPad)
                             .frame(minHeight: Theme.rowHeight)
                         RowDivider()
-                        Toggle("鼻子動過手術或打過填充", isOn: $model.answers.noseSurgery)
+                        Toggle("鼻子開過刀，或打針改過樣子", isOn: $model.answers.noseSurgery)
                             .padding(.horizontal, Theme.cardPad)
                             .frame(minHeight: Theme.rowHeight)
                     }
                     .tint(Theme.accent)
-                    Note("白天面向窗戶最好，不要背光。不用笑，自然放鬆。").padding(.horizontal, Theme.tight)
+                    Note("白天對著窗戶最好，不要背對著光。不用笑，臉放輕鬆。").padding(.horizontal, Theme.tight)
                 }
                 .padding(.horizontal, Theme.screenMargin)
                 .padding(.bottom, Theme.section)
@@ -798,7 +798,7 @@ struct ConsentView: View {
                 }
                 .buttonStyle(.primary)
                 .disabled(!(adult && noGlasses))
-                Note("接著手機會問你能不能用相機。畫面只在手機上處理。").multilineTextAlignment(.center)
+                Note("等一下手機會問你能不能用相機。拍到的畫面只留在手機裡。").multilineTextAlignment(.center)
             }
         }
         .background(Theme.canvas.ignoresSafeArea())

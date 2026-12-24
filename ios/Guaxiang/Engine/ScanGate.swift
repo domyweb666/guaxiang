@@ -35,16 +35,16 @@ enum ScanGate {
 
     static func judge(_ i: Input) -> Verdict {
         if i.faceCount == 0 { return .hint("拿下眼鏡，把臉放進框裡") }
-        if i.faceCount > 1 { return .hint("請確定畫面裡只有你") }
+        if i.faceCount > 1 { return .hint("畫面裡只能有你一個人") }
         if i.distance > farLimit { return .hint("靠近一點") }
         if i.distance < nearLimit { return .hint("遠一點") }
-        if i.lumaMean < 90 { return .hint("到光線充足的地方") }
-        if i.lumaMean > 200 { return .hint("太亮了，避開直射光") }
-        if i.lumaSideDiff > 0.25 { return .hint("一邊臉太暗，請面向光源") }
-        if abs(i.yaw) > 8 { return .hint("請正對鏡頭") }
-        if abs(i.pitch) > 8 { return .hint("不要抬頭或低頭，手機拿到眼睛高度") }
+        if i.lumaMean < 90 { return .hint("太暗了，到亮一點的地方") }
+        if i.lumaMean > 200 { return .hint("太亮了，不要讓光直接照到臉") }
+        if i.lumaSideDiff > 0.25 { return .hint("一邊臉太暗，把臉轉向亮的地方") }
+        if abs(i.yaw) > 8 { return .hint("臉要正正看著鏡頭") }
+        if abs(i.pitch) > 8 { return .hint("不要抬頭或低頭，手機拿到跟眼睛一樣高") }
         if abs(i.roll) > 5 { return .hint("頭不要歪") }
-        if i.smile > 0.3 || i.frown > 0.3 || i.jawOpen > 0.3 { return .hint("放鬆表情，不用笑") }
+        if i.smile > 0.3 || i.frown > 0.3 || i.jawOpen > 0.3 { return .hint("臉放輕鬆，不用笑") }
         if i.blink > 0.4 { return .skip }
         return .ok
     }

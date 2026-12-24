@@ -18,8 +18,8 @@ struct Answers: Codable, Equatable {
     /// 掃描前勾了「動過」，用到那個部位的項目都不看。沒勾就是 nil
     func blockedWhy(_ key: String?) -> String? {
         switch key {
-        case "brow_tattoo": return browTattoo ? "你勾了紋眉或修眉，眉形是選出來的，不是天生的" : nil
-        case "nose_surgery": return noseSurgery ? "你勾了鼻子動過，古書講的是天生的樣子" : nil
+        case "brow_tattoo": return browTattoo ? "你說眉毛紋過或修過，不是原本的樣子" : nil
+        case "nose_surgery": return noseSurgery ? "你說鼻子動過，古書看的是天生的樣子" : nil
         default: return nil
         }
     }
@@ -35,9 +35,9 @@ enum Status: String, Codable {
 
     var word: String {
         switch self {
-        case .pass: return "相符"
-        case .fail: return "不同"
-        case .edge: return "在交界上"
+        case .pass: return "一樣"
+        case .fail: return "不一樣"
+        case .edge: return "在中間"
         case .unjudged: return "沒看"
         }
     }
@@ -61,7 +61,7 @@ struct Tally: Equatable {
 
     /// 完整一句：四種都寫出來，是 0 也寫
     func sentence(_ unit: String) -> String {
-        "\(same) \(unit)跟古書寫的相符・\(different) \(unit)不同・\(onEdge) \(unit)在交界上・\(unseen) \(unit)沒看"
+        "\(same) \(unit)跟古書寫的一樣・\(different) \(unit)不一樣・\(onEdge) \(unit)在中間・\(unseen) \(unit)沒看"
     }
 }
 
@@ -207,7 +207,7 @@ struct Judge {
     }
 
     static func edgeLine(_ plain: String) -> String {
-        "\(plain)：剛好在交界上，換個光線再掃可能會變，不算相符也不算不同"
+        "\(plain)：剛好在中間，換個光線再掃可能會變，不算一樣，也不算不一樣"
     }
 
     func officials(_ F: Measured, answers: Answers) -> [OfficialResult] {
@@ -228,7 +228,7 @@ struct Judge {
                     why: "「\(hit.condition.plain ?? "")」這一條沒看：\(hit.blocked ?? "")", rows: rows)
             }
             if rows.contains(where: { $0.result.pass == nil }) {
-                return OfficialResult(official: o, status: .unjudged, why: "這次量到的資料不夠", rows: rows)
+                return OfficialResult(official: o, status: .unjudged, why: "這次量到的還不夠", rows: rows)
             }
             // 有一條明確不同就是不同；沒有不同、但有一條在交界上，整官算在交界上
             let all = rows.map(\.status)
@@ -299,7 +299,7 @@ struct Judge {
                 let keys = ["quanbian_hostKillsGuest", "bingjian_hostKillsGuest"]
                 relation = ("主剋客", lines(keys), plain(keys))
             } else if W.sheng[host] == guest {
-                relation = ("主生客", ["兩本書都沒有這一組的例子，古書在這裡沒有說法。"], plain(["none"]))
+                relation = ("主生客", ["兩本書都沒有寫到這一組，所以這裡沒有說法。"], plain(["none"]))
             }
         }
         return WuxingResult(scores: scores, host: host, guest: guest, weak: hostScore < 0.2, relation: relation)
@@ -319,7 +319,7 @@ struct Judge {
                     unstable: $0.unstable)
             }
             if m.type == "santing" {
-                guard let santingRule else { return unjudged("沒有拉髮際線，量不到臉的上段。") }
+                guard let santingRule else { return unjudged("沒有拉頭髮線，量不到臉的上段。") }
                 let st = santing(F)
                 if st.edge { return onEdge(st) }
                 let ok = santingRule.id == "santing-equal"
@@ -328,7 +328,7 @@ struct Judge {
                     unstable: false)
             }
             let t = test(F, m)
-            guard let pass = t.pass else { return unjudged("這次量到的資料不夠。") }
+            guard let pass = t.pass else { return unjudged("這次量到的還不夠。") }
             if t.edge { return onEdge(t) }
             return PalaceResult(
                 palace: g, status: t.status, line: (pass ? m.yes : m.no) ?? "", edge: false,

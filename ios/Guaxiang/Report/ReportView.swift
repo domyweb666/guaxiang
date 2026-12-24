@@ -12,11 +12,11 @@ enum ReportSection: String, Hashable, CaseIterable {
         case .wuxing: return "臉形"
         case .officials: return "五官"
         case .santing: return "三段"
-        case .palaces: return "運勢"
-        case .liunian: return "流年"
-        case .others: return "其他古書說法"
+        case .palaces: return "運氣"
+        case .liunian: return "每一年"
+        case .others: return "古書還說"
         case .cannotSee: return "這次沒看的"
-        case .diagram: return "標註圖"
+        case .diagram: return "量臉的圖"
         }
     }
 
@@ -195,7 +195,7 @@ struct ReportView: View {
         if model.isSample {
             AnnotatedPhoto(
                 photo: nil, mode: mode, palaces: report.fortunes, fill: stage.fill,
-                note: "範例：古書插圖風的示意臉，真的報告放你的照片")
+                note: "範例：這張臉是畫的，你的報告會放你的照片")
         } else if let photo = model.photo {
             AnnotatedPhoto(photo: photo, mode: mode, palaces: report.fortunes, fill: stage.fill)
                 .overlay(alignment: .top) {

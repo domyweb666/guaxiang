@@ -25,7 +25,7 @@ struct InfoButton: View {
         // 緊跟在標題後面，觸控範圍往外多一點，不把那一列撐高
         .padding(.horizontal, -Theme.item)
         .padding(.vertical, -Theme.group)
-        .accessibilityLabel("看古書原文")
+        .accessibilityLabel("看古書原本怎麼寫")
         .accessibilityValue(subject)
         .sheet(isPresented: $open) {
             if let content = note() { BookNoteSheet(note: content) }
@@ -57,7 +57,7 @@ struct BookNoteSheet: View {
 
     @ViewBuilder private var book: some View {
         // 沒有逐字原文的不能叫原文
-        SectionTitle(note.quotes.isEmpty ? "古書怎麼說" : "古書原文")
+        SectionTitle(note.quotes.isEmpty ? "古書怎麼說" : "古書原本這樣寫")
         Card {
             ForEach(Array(note.quotes.enumerated()), id: \.offset) { i, quote in
                 CardBlock(divider: i > 0) {

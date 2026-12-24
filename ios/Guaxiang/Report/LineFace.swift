@@ -54,7 +54,7 @@ struct LineFace: View {
 
     /// 「臉部示意圖，畫出臉的上段、中段、下段：眉毛是兄弟朋友，鼻頭是錢財」
     private var spoken: String {
-        var out = "臉部示意圖"
+        var out = "一張畫出來的臉"
         if showZones { out += "，畫出臉的上段、中段、下段" }
         let parts = callouts.map { c in
             c.label == c.part.officialName ? c.label : "\(c.part.spokenName)是\(c.label)"
@@ -221,8 +221,8 @@ extension LineFace.Part {
         case .nose: return "鼻頭"
         case .mouth: return "嘴巴"
         case .chin: return "下巴"
-        case .noseRoot: return "鼻根"
-        case .temple: return "額頭兩側"
+        case .noseRoot: return "鼻子最上面"
+        case .temple: return "額頭兩邊"
         case .eyeTail: return "眼尾"
         case .underEye: return "眼睛下面"
         }

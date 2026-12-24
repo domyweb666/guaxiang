@@ -3,13 +3,13 @@ import SwiftUI
 /// 成就的字。名稱和條件在 AchievementCatalog；這裡是畫面上的其他字
 enum AchievementText {
     static let title = "成就"
-    static let unit = "枚"
+    static let unit = "個"
     static let secretName = "？？？"
     static let secretHow = "先不說。碰到了就知道。"
     static let newTag = "新"
     static let notYet = "還沒拿到"
     static let rowHint = "拿到的印章都在這裡"
-    static let note = "做過的事會蓋一枚章，只是紀念。不用每天來，也沒有連續天數。資料只在這支手機上。"
+    static let note = "做過的事會蓋一個章，留作紀念。不用每天來，也不算連續幾天。這些只存在這支手機裡。"
 
     static func score(_ got: Int, of total: Int) -> String { "\(got)／\(total) \(unit)" }
 
@@ -19,7 +19,7 @@ enum AchievementText {
 
     static func banner(_ list: [Achievement]) -> String {
         if list.count == 1, let one = list.first { return "拿到新印章：\(one.name)" }
-        return "拿到 \(list.count) 枚新印章"
+        return "拿到 \(list.count) 個新印章"
     }
 
     static func got(_ date: Date) -> String {

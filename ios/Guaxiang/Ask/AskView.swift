@@ -89,7 +89,7 @@ struct AskView: View {
                 Button("清掉，開新的", role: .destructive) { chat.clear() }
                 Button("先不用", role: .cancel) {}
             } message: {
-                Text("這一串問答會清掉，救不回來。")
+                Text("這些問題和回答都會清掉，找不回來。")
             }
             // 掛在自己身上：在報告視窗裡，掛到外層會被視窗擋住、跳不出來
             .sheet(item: $sheet, onDismiss: sheetClosed) { which in
@@ -208,7 +208,7 @@ struct AskView: View {
                 ForEach(AskAbility.can, id: \.self) { line in bullet(line) }
             }
             CardBlock {
-                Text("這些不回答").font(.headline)
+                Text("這些不能問").font(.headline)
                 ForEach(AskAbility.cannot, id: \.self) { line in bullet(line) }
             }
             CardBlock {
@@ -240,7 +240,7 @@ struct AskView: View {
 
     private var notReady: some View {
         VStack(spacing: Theme.tight) {
-            Note("問古書還沒開通，自己打的題目現在還不能問。下面小籤的常問問題可以直接看。", warn: true)
+            Note("問古書還沒開通，自己打的問題現在還不能問。下面的小籤可以直接點。", warn: true)
             #if DEVTOOLS
                 Note("開發測試：到設定 → 開發工具，連電腦的 Claude CLI 或貼金鑰。")
             #endif
@@ -440,18 +440,18 @@ enum AskSheet: Identifiable {
 /// 問古書開頭那張「可以這樣用」的字
 enum AskAbility {
     static let can = [
-        "報告裡哪一句看不懂，叫它用白話再講一次",
-        "問某一項古書原文怎麼寫、出自哪本書",
-        "把兩項放在一起問，例如五官和三段",
-        "填了生日，問今年和接下來幾年走到臉上哪裡"
+        "報告裡哪一句看不懂，叫它講得更簡單",
+        "問古書原本怎麼寫、是哪一本書寫的",
+        "把兩件事放在一起問，像是五官和三段",
+        "填了生日，問今年和後面幾年走到臉上哪裡"
     ]
     static let cannot = [
-        "身體、壽命、意外",
-        "哪一天適合做什麼",
-        "別人的臉、照片裡的人"
+        "身體好不好、能活多久、會不會出意外",
+        "哪一天適合做什麼事",
+        "別人的臉，或照片裡的人"
     ]
-    static let quick = "下面小籤是常問的問題，點了直接從你的報告回答，不連網、不算題數。"
-    static let localNote = "直接從你的報告回答，沒有連網，不算題數。"
+    static let quick = "下面的小籤是大家常問的問題。點了會從你的報告找答案，不用上網，也不算題數。"
+    static let localNote = "這是從你的報告找到的答案，沒有上網，也不算題數。"
 }
 
 /// Theme 還沒有的值，先放這裡（請主對話考慮搬進 Theme）
@@ -540,7 +540,7 @@ private struct ChatRow: View, Equatable {
             if entry.local == true { Note(AskAbility.localNote) }
             if needsBirthday(reply) {
                 Button("去填生日", action: fillBirthday).buttonStyle(.ghost)
-                Note("流年要知道幾歲才對得上。生日只留在手機，傳出去的只有年紀。")
+                Note("要知道你幾歲，才能算今年走到哪裡。生日只留在手機，傳出去的只有年紀。")
             }
         }
     }
@@ -604,7 +604,7 @@ private struct ChatRow: View, Equatable {
             case .text(let text):
                 out += text
             case .cite(let id):
-                out += "（依據\(AskReply.spoken((order.firstIndex(of: id) ?? 0) + 1))）"
+                out += "（說明\(AskReply.spoken((order.firstIndex(of: id) ?? 0) + 1))）"
             }
         }
     }
@@ -651,8 +651,8 @@ private struct SourceCard: View {
         }
         .buttonStyle(PressStyle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("依據\(AskReply.spoken(number))，\(evidence.cardSource)，\(evidence.cardTitle)")
-        .accessibilityHint("看原文")
+        .accessibilityLabel("說明\(AskReply.spoken(number))，\(evidence.cardSource)，\(evidence.cardTitle)")
+        .accessibilityHint("看古書原本怎麼寫")
         .accessibilityAddTraits(.isButton)
     }
 }
@@ -749,7 +749,7 @@ private struct SuggestionChip: View {
         .buttonStyle(PressStyle())
         .disabled(disabled)
         .modifier(ChipWidth(limit: typeSize.isAccessibilitySize))
-        .accessibilityLabel(follow ? "追問：\(text)" : text)
+        .accessibilityLabel(follow ? "接著問：\(text)" : text)
     }
 }
 
@@ -792,18 +792,18 @@ private struct AskConsentSheet: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.group) {
-                    PageTitle(title: "要傳文字給 AI", lead: "回答由 Anthropic 的 Claude 產生，問之前要你同意。")
+                    PageTitle(title: "要傳文字給 AI", lead: "回答是 AI 寫的。這個 AI 叫 Claude，是 Anthropic 公司做的。你同意了，才會把文字傳給它。")
                     Card {
                         CardBlock(divider: false) {
                             Text("會傳").font(.headline)
-                            Text("你問的問題、前幾題的問答、你填的簡介（生日只換算成年紀）、這次量測結果的文字整理。")
+                            Text("你問的問題、前面幾題的問題和回答、你填的自我介紹（生日不傳，只傳年紀）、這次量到的結果，都是文字。")
                         }
                         CardBlock {
                             Text("不會傳").font(.headline)
-                            Text("照片、相機畫面、臉部座標。")
+                            Text("照片、相機拍到的畫面、臉上每個點的位置。")
                         }
                     }
-                    Note("同意一次就好。之後可以到設定的「你的資料去了哪裡」撤回。").padding(.horizontal, Theme.tight)
+                    Note("同意一次就好。以後不想同意了，可以到設定的「你的資料去了哪裡」取消。").padding(.horizontal, Theme.tight)
                 }
                 .padding(.horizontal, Theme.screenMargin)
                 .padding(.bottom, Theme.section)
@@ -836,7 +836,7 @@ private struct EvidenceSheet: View {
                     Text(line).lineSpacing(Theme.tight).textSelection(.enabled)
                 }
                 if !evidence.readable.original.isEmpty {
-                    SectionTitle("古書原文")
+                    SectionTitle("古書原本這樣寫")
                     ForEach(Array(evidence.readable.original.enumerated()), id: \.offset) { _, line in
                         Text(line)
                             .font(line.hasPrefix("古書：") ? Theme.quote : .footnote)
@@ -846,7 +846,7 @@ private struct EvidenceSheet: View {
                 }
             }
             // 「依據一」：跟回答裡的 ① 對得上，旁白也念得出來
-            .navigationTitle("依據\(AskReply.spoken(number))")
+            .navigationTitle("說明\(AskReply.spoken(number))")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) { Button("關閉") { dismiss() } }

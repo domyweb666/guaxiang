@@ -87,7 +87,7 @@ struct OpeningCover: View {
                 .padding(.top, fill.top)
                 .frame(width: fill.size.width, height: max(1, fill.size.height - fill.bottom))
             VStack(spacing: Theme.item) {
-                Text("你的相書").font(Theme.homeTitle).foregroundStyle(Theme.ink)
+                Text("你的報告書").font(Theme.homeTitle).foregroundStyle(Theme.ink)
                 Note(when.formatted(date: .long, time: .omitted) + "掃的")
             }
             .multilineTextAlignment(.center)

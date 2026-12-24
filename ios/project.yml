@@ -47,7 +47,7 @@ targets:
         CADisableMinimumFrameDurationOnPhone: true
         # 相機用途要寫具體（HANDOFF 第九節）。
         # 「開發工具裡…」那一句和下面兩項是 DEVTOOLS 專用（連電腦的 Claude CLI），上架前跟 DEVTOOLS 一起拿掉
-        NSCameraUsageDescription: 用前鏡頭量臉的比例。畫面只在手機上處理，不會離開手機。開發工具裡連電腦的時候，也用來掃電腦上的 QR code。
+        NSCameraUsageDescription: 用前面的鏡頭量你的臉。拍到的畫面只留在手機裡，不會傳出去。開發工具裡連電腦的時候，也用來掃電腦上的 QR code。
         NSLocalNetworkUsageDescription: 連到同一個 Wi-Fi 裡你自己的電腦，用那台電腦的 Claude 回答問古書。
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true

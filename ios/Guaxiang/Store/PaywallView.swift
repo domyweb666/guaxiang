@@ -27,13 +27,13 @@ struct PaywallView: View {
                     .padding(.top, Theme.cardPad)
                     VStack(alignment: .leading, spacing: Theme.tight) {
                         Text("完整版").font(.title.bold()).accessibilityAddTraits(.isHeader)
-                        Text("一次付清，這支 Apple ID 之後都能用。").foregroundStyle(Theme.secondary)
+                        Text("只要付一次錢，用這個 Apple ID 就可以一直用。").foregroundStyle(Theme.secondary)
                     }
                     .padding(.horizontal, Theme.tight)
                     Card {
-                        line("臉的三段、人生十二件事、其他古書說法", divider: false)
+                        line("臉的三段、人生十二件事、古書還說了什麼", divider: false)
                         line("問古書 \(Paywall.includedQuestions) 題")
-                        line("再掃幾次都會出完整報告")
+                        line("再掃幾次，都看得到完整的報告")
                     }
                     .padding(.top, Theme.section - Theme.group)
                     sample
@@ -47,7 +47,7 @@ struct PaywallView: View {
                 }
                 .buttonStyle(.primary)
                 Button("先不用") { dismiss() }.buttonStyle(.textOnly)
-                Button("恢復購買") {
+                Button("恢復購買（以前買過）") {
                     // 第 8 步接 StoreKit，結果用 VeggieText 的三句
                 }
                 .font(.footnote)
@@ -74,7 +74,7 @@ struct PaywallView: View {
     /// 付錢前先看樣子：十二件事「錢財」那張卡，內容是規則庫的真條文，標明是範例
     @ViewBuilder private var sample: some View {
         if let rules = model.rules, let g = rules.palaces.first(where: { $0.id == "caibo" }) {
-            Note("付錢前先看樣子（範例）").padding(.top, Theme.section - Theme.group).padding(.horizontal, Theme.tight)
+            Note("付錢以前，先看看長什麼樣子（範例）").padding(.top, Theme.section - Theme.group).padding(.horizontal, Theme.tight)
             Card {
                 CardBlock(divider: false) {
                     HStack {

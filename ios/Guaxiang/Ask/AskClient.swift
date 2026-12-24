@@ -131,7 +131,7 @@ struct AskClient {
     ) async throws -> AskReply {
         let result = try await post(
             url, timeout: AskConfig.timeout, pack: pack, profile: profile, question: question, history: history)
-        return try read(result.status, result.data, otherwise: "中繼站沒有回應，請晚點再試。")
+        return try read(result.status, result.data, otherwise: "現在連不上，請晚一點再試。")
     }
 
     // MARK: 自己的金鑰直連（開發用）
@@ -168,7 +168,7 @@ struct AskClient {
         let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
         guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
             let detail = (json?["error"] as? [String: Any])?["message"] as? String
-            throw AskError.server(detail ?? "AI 服務暫時無法回答。")
+            throw AskError.server(detail ?? "AI 現在沒辦法回答，請晚一點再試。")
         }
         let blocks = json?["content"] as? [[String: Any]] ?? []
         return blocks.filter { $0["type"] as? String == "text" }.compactMap { $0["text"] as? String }

@@ -41,10 +41,10 @@ enum LocalAnswer {
                 let next = stops[1]
                 lines.append("\(next.yearText)（\(next.ageText)），在\(next.place)。\(next.line)\(tag)")
             }
-            lines.append("後面十年排在報告「面相」的「流年」那一區。古書看流年還要看氣色，這裡只看形狀。\(cite("cannot"))")
+            lines.append("後面十年走到哪裡，看報告「面相」裡的「每一年」。古書還要看臉的顏色，這裡只看形狀。\(cite("cannot"))")
         } else if let host = report.wuxing?.host, question == AskSuggestions.host(host) {
             guard let wx = report.wuxing, let type = report.rules.wuxing.types[wx.host] else { return nil }
-            var line = "你的臉形最接近\(wx.host)形：\(type.plainShape)。\(type.plainLine)"
+            var line = "你的臉形最像\(wx.host)形：\(type.plainShape)。\(type.plainLine)"
             if let guest = wx.guest { line += "你也帶一點\(guest)形。" }
             lines.append(line + cite("wuxing"))
         } else if question == AskSuggestions.guan {
@@ -63,12 +63,12 @@ enum LocalAnswer {
             lines.append(line + cite("santing"))
         } else if question == AskSuggestions.unseen {
             let names = report.rules.cannotSee.map(\.plain).joined(separator: "、")
-            lines.append("這份報告只看臉的形狀。\(names)，這次都沒看。古書的說法沒有人驗證過。\(cite("cannot"))")
+            lines.append("這份報告只看臉的形狀。\(names)，這次都沒看。古書說的，沒有人證明過是對的。\(cite("cannot"))")
         } else if let topics = palaceTopics(for: question) {
             for x in report.palaces where topics.contains(x.palace.topic) {
                 let tag = cite("gong-" + x.palace.id)
                 if x.status == .unjudged {
-                    lines.append("\(x.palace.topic)這一項這次沒看。\(x.palace.why ?? "")\(tag)")
+                    lines.append("\(x.palace.topic)這次沒看。\(x.palace.why ?? "")\(tag)")
                 } else {
                     let good = x.status == .pass ? x.palace.say.map { "\($0.good)。" } ?? "" : ""
                     lines.append("\(x.palace.topic)：\(good)\(x.front)\(tag)")

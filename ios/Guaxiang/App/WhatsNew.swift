@@ -15,15 +15,15 @@ enum WhatsNew {
             points: [
                 WhatsNewRelease.Point(
                     icon: "calendar",
-                    text: "報告多了「流年」，看今年和接下來十年走到臉上哪個地方。要先到設定的簡介填生日。"
+                    text: "報告多了「每一年」，看今年和後面十年走到臉上哪裡。要先到設定的「自我介紹」填生日。"
                 ),
                 WhatsNewRelease.Point(
                     icon: "seal",
-                    text: "多了 12 枚印章，掃臉、讀相書、問古書的時候會拿到，收在設定最上面。"
+                    text: "多了 12 個印章，掃臉、看報告、問古書的時候會拿到，都放在設定最上面。"
                 ),
                 WhatsNewRelease.Point(
                     icon: "bubble.left",
-                    text: "設定頁多了「支援對話」。哪裡壞了、想要什麼功能，直接寫給多米，可以附截圖。"
+                    text: "設定頁多了「支援對話」。哪裡壞了、想要什麼功能，直接寫給多米，也可以放截圖。"
                 )
             ])
     ]

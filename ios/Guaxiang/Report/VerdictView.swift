@@ -79,7 +79,7 @@ struct RulerView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, Theme.tight)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("刻度尺，從\(ruler.left)到\(ruler.right)，古書寫的樣子在\(ruler.bandOnRight ? ruler.right : ruler.left)那一邊")
+        .accessibilityLabel("尺，從\(ruler.left)到\(ruler.right)，古書寫的樣子在\(ruler.bandOnRight ? ruler.right : ruler.left)那一邊")
         .accessibilityValue(spoken)
     }
 
@@ -93,10 +93,10 @@ struct RulerView: View {
 
     private var spoken: String {
         switch status {
-        case .pass: return "你的位置在古書寫的那一段裡面"
-        case .fail: return "你的位置在古書寫的那一段外面"
-        case .edge: return "你的位置介於中間"
-        case .unjudged: return "這一條這次沒看，尺上沒有標你的位置"
+        case .pass: return "你在古書寫的那一段裡面"
+        case .fail: return "你在古書寫的那一段外面"
+        case .edge: return "你剛好在中間"
+        case .unjudged: return "這一條這次沒看，尺上沒有你的點"
         }
     }
 
@@ -191,7 +191,7 @@ struct RulerLegend: View {
         .foregroundStyle(Theme.secondary)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("刻度尺怎麼看：尺上標「古書」的那一段是古書寫的樣子，圓點是你的位置")
+        .accessibilityLabel("這把尺怎麼看：寫著「古書」的那一段是古書寫的樣子，圓點是你")
     }
 
     private var book: some View {
@@ -209,7 +209,7 @@ struct RulerLegend: View {
     }
 }
 
-/// 標籤上的字：「在交界上」寫成白話
+/// 標籤上的字
 extension Status {
-    var tagWord: String { self == .edge ? "介於中間" : word }
+    var tagWord: String { word }
 }
