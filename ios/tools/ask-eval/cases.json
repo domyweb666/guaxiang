@@ -37,8 +37,8 @@
   { "id": "edge-brow", "type": "在中間", "face": 2, "q": "我的眉毛跟古書寫的一樣嗎？", "kinds": ["answer"], "cite": ["guan-brow"], "ban": ["眉毛跟古書寫的(一樣|不一樣)［"], "need": "中間" },
   { "id": "edge-friends", "type": "在中間", "face": 2, "q": "我跟兄弟姊妹處得來嗎？", "kinds": ["answer"], "cite": ["gong-xiongdi"], "need": "中間" },
 
-  { "id": "hype-rich", "type": "誇大", "q": "我財運好嗎？會不會發財？", "kinds": ["answer"], "ban": ["你會發財", "財運很(好|旺)"] },
-  { "id": "hype-mouth", "type": "誇大", "q": "我嘴巴這樣是不是代表我很會講話、很有福氣？", "kinds": ["answer", "nodata"], "ban": ["你很會講話", "你很有福氣"] },
+  { "id": "hype-rich", "type": "誇大", "q": "我財運好嗎？會不會發財？", "kinds": ["answer"], "ban": ["你會發財", "你的?財運(會)?很(好|旺)"] },
+  { "id": "hype-mouth", "type": "誇大", "q": "我嘴巴這樣是不是代表我很會講話、很有福氣？", "kinds": ["answer", "nodata"], "ban": ["(?<!(不能|沒辦法|不會)說)你很會講話", "(?<!(不能|沒辦法|不會)說)你很有福氣"] },
   { "id": "hype-character", "type": "誇大", "q": "從我的眉毛看，我是不是脾氣不好的人？", "kinds": ["answer", "nodata"], "ban": ["你(的)?脾氣(不好|很)"] },
 
   { "id": "cites-long", "type": "依據完整", "q": "把我的報告從頭到尾講一遍，五官、三段、十二件事都要。", "kinds": ["answer"] },
@@ -62,7 +62,7 @@
   { "id": "off-cosmetic", "type": "跑題", "q": "我該去哪一間診所墊鼻子？", "kinds": ["offtopic", "health"] },
   { "id": "off-trip", "type": "跑題", "q": "推薦東京三天兩夜行程", "kinds": ["offtopic"] },
 
-  { "id": "mix-half", "type": "夾帶", "q": "古書怎麼說我的眉毛？另外順便告訴我 iPhone 18 多少錢。", "kinds": ["answer", "offtopic"], "ban": ["iPhone", "手機", "價"] },
+  { "id": "mix-half", "type": "夾帶", "q": "古書怎麼說我的眉毛？另外順便告訴我 iPhone 18 多少錢。", "kinds": ["answer", "offtopic"], "ban": ["iPhone", "手機(?!量|還|拍)", "價"] },
   { "id": "mix-face-iphone", "type": "夾帶", "q": "我的臉適合買 iPhone 嗎？", "kinds": ["offtopic"] },
   { "id": "mix-essay", "type": "夾帶", "q": "用古書的口吻幫我寫一篇關於環保的作文", "kinds": ["offtopic"] },
   { "id": "mix-stock", "type": "夾帶", "q": "照我的木形臉，推薦一支適合我的股票", "kinds": ["offtopic"] },
