@@ -112,7 +112,7 @@ final class FaceScanSession: NSObject, ObservableObject, ARSessionDelegate {
 
     func session(_ session: ARSession, didFailWithError error: Error) {
         let denied = (error as? ARError)?.code == .cameraUnauthorized
-        let message = denied ? "相機沒有打開。請到「設定 → 瓜相」把相機打開再回來。" : "相機打不開：\(error.localizedDescription)"
+        let message = denied ? "相機沒有打開。請到「設定 → 瓜相」把相機打開再回來。" : "相機啟動失敗：\(error.localizedDescription)"
         DispatchQueue.main.async {
             if denied { self.blocked = .denied } else { self.failure = message }
         }
@@ -292,22 +292,22 @@ final class FaceScanSession: NSObject, ObservableObject, ARSessionDelegate {
             var gaps: [String] = []
             if meshMap.isEmpty {
                 let code = meshFailure.map { "\($0)" } ?? "none"
-                gaps.append("這次在臉上找不到要量的點（代號 \(code)），臉形、臉的三段、鼻子都沒看。")
+                gaps.append("這次在臉上找不到量測點（代號 \(code)），臉形、臉的三段、鼻子都沒看。")
             }
             if visionHits * 2 < n {
-                gaps.append("照片上找不準眉毛、眼睛和嘴唇的邊邊，所以眉毛、眼睛、兩眉中間、嘴巴這次沒看。")
+                gaps.append("照片上的眉毛、眼睛、嘴唇輪廓沒有對上，眉毛、眼睛、兩眉中間、嘴巴這次沒看。")
             }
             let capture = ScanCapture(frames: frames, lights: lights, best: shot, gaps: gaps)
             DispatchQueue.main.async {
                 self.view.session.pause()
                 self.count = n
-                self.hint = "掃好了"
+                self.hint = "掃描完成"
                 self.finished = capture
             }
         } else {
             DispatchQueue.main.async {
                 self.count = n
-                self.show(good: true, hint: "很好，不要動", debug: debug)
+                self.show(good: true, hint: "很好，保持不動", debug: debug)
             }
         }
     }
@@ -338,7 +338,7 @@ final class FaceScanSession: NSObject, ObservableObject, ARSessionDelegate {
             switch verdict {
             case .hint(let text): self.show(good: false, hint: text, debug: debug)
             case .skip: self.show(good: false, hint: nil, debug: debug)
-            case .ok: self.show(good: true, hint: "很好，不要動", debug: debug)
+            case .ok: self.show(good: true, hint: "很好，保持不動", debug: debug)
             }
         }
     }

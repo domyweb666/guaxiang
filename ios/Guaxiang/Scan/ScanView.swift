@@ -150,7 +150,7 @@ struct ScanView: View {
             }
             .frame(minWidth: Theme.touch, minHeight: Theme.touch)
             Spacer()
-            Text("只留一張照片在手機裡，不會傳出去").font(.footnote).allowsHitTesting(false)
+            Text("只留一張照片在手機裡，不上傳").font(.footnote).allowsHitTesting(false)
         }
         .foregroundStyle(ScanColor.text)
         .padding(.horizontal, Theme.screenMargin)
@@ -208,7 +208,7 @@ struct ScanView: View {
                 .padding(.top, Theme.section)
                 .accessibilityAddTraits(.updatesFrequently)
             // 蓋印時只講「收好了」，掃描的提醒都先藏起來（位置留著，畫面不跳）
-            Text(gate.phase == .held ? ScanText.next : "照上面說的做，對了就會自己繼續掃。")
+            Text(gate.phase == .held ? ScanText.next : "一次只提醒一件事。對了就自動繼續收。")
                 .font(.subheadline)
                 .foregroundStyle(ScanColor.secondary)
                 .opacity(finishedLook && gate.phase != .held ? 0 : 1)
@@ -216,7 +216,7 @@ struct ScanView: View {
 
             Spacer(minLength: 0)
             if showTip {
-                Text("卡住了嗎？看看這幾件事：眼鏡拿下來了嗎？臉有對著窗戶嗎？手機要跟眼睛一樣高，離臉大約一個半手掌遠。臉放輕鬆，不用笑。")
+                Text("卡住了嗎？確認眼鏡拿下來了、面向窗戶、手機拿在眼睛高度、離臉大約一個手掌半，表情放鬆不用笑。")
                     .font(.footnote)
                     .foregroundStyle(ScanColor.text)
                     .padding(Theme.cardPad)
@@ -229,7 +229,7 @@ struct ScanView: View {
             #if DEVTOOLS
                 Text(session.debugLine).font(.caption2).foregroundStyle(ScanColor.secondary)
             #endif
-            Text("掃到 100% 就好。中間離開 app 的話，回來要從頭掃。")
+            Text("掃到 100% 就好。中途離開 app，回來從頭掃。")
                 .font(.footnote)
                 .foregroundStyle(ScanColor.secondary)
                 .multilineTextAlignment(.center)
@@ -253,7 +253,7 @@ struct ScanRing: Shape {
 }
 
 private enum ScanText {
-    static let done = "掃好了"
+    static let done = "收好了"
     static let next = "點一下繼續"
 }
 
@@ -279,17 +279,17 @@ struct ScanBlockedView: View {
             Spacer(minLength: 0)
             ContentUnavailableView {
                 Label(
-                    blocked == .denied ? "相機沒有打開，這次不能掃" : "這支手機不能掃臉",
+                    blocked == .denied ? "沒有相機權限，這次掃不了" : "這支手機量不到臉的深度",
                     systemImage: blocked == .denied ? "video.slash" : "faceid")
             } description: {
                 Text(
                     blocked == .denied
-                        ? "瓜相用前面的鏡頭量你的臉。拍到的畫面只留在手機裡，不會傳出去。到設定把相機打開，就能掃了。"
-                        : "瓜相要用 Face ID 的那顆相機量臉。這支手機沒有，所以還不能掃。")
+                        ? "瓜相用前鏡頭量臉的比例。畫面只在手機上處理，不上傳。到設定打開相機就能掃。"
+                        : "瓜相要用 Face ID 那顆原深感相機量臉。這支手機沒有，這一版還不能掃。")
             }
             VStack(spacing: Theme.item) {
                 if blocked == .denied {
-                    Button("去設定打開") {
+                    Button("前往設定") {
                         if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                     }
                     .buttonStyle(.primary)

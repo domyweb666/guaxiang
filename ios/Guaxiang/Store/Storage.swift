@@ -195,7 +195,7 @@ enum Paywall {
     /// 題數用完時聊天裡顯示的那句。沒買的指向完整版，不寫價格
     static var outOfQuestions: String {
         purchased
-            ? "這份報告可以問的題數用完了。"
+            ? "這份報告附的題數用完了。"
             : "免費的 \(freeQuestions) 題問完了。買完整版可以再問 \(includedQuestions) 題。"
     }
 

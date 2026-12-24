@@ -109,7 +109,7 @@ struct ReportWindow: View {
             .frame(width: Theme.windowTapWidth, height: Theme.group)
             .allowsHitTesting(false)
             .accessibilityElement()
-            .accessibilityLabel("報告要多高")
+            .accessibilityLabel("報告視窗高度")
             .accessibilityValue(expanded ? "整頁" : "半頁")
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { resize(!expanded) }
@@ -176,7 +176,7 @@ struct ReportWindow: View {
                                 Achievements.mark(AchievementCatalog.Counter.seal)
                             })
                 }
-                Text(report.wuxing == nil ? "你的報告書" : "你的報告書・\(report.shapeName)")
+                Text(report.wuxing == nil ? "你的相書" : "你的相書・\(report.shapeName)")
                     .font(.footnote)
                     .foregroundStyle(Theme.secondary)
                 Text(report.wuxing == nil ? "臉形這次沒看" : report.shapeGood)
@@ -198,7 +198,7 @@ struct ReportWindow: View {
             .ruledCard()
             .contentShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
             .accessibilityElement(children: .combine)
-            .accessibilityHint("看更多臉形的說明")
+            .accessibilityHint("看臉形的細節")
         }
         .buttonStyle(PressStyle())
     }
@@ -210,7 +210,7 @@ struct ReportWindow: View {
         if let wx = report.wuxing, let type = report.rules.wuxing.types[wx.host], type.good != nil {
             parts.append(type.plainShape)
         }
-        if !report.highlights.isEmpty { parts.append("跟古書一樣的有 \(report.highlights.count) 個") }
+        if !report.highlights.isEmpty { parts.append("古書對上 \(report.highlights.count) 條") }
         return parts.isEmpty ? nil : parts.joined(separator: "・")
     }
 
@@ -238,9 +238,9 @@ struct ReportWindow: View {
     /// 附 其他古書說法、這次沒看的、標註圖。編號右邊一條朱色直線貫穿整張卡
     private var toc: some View {
         VStack(spacing: 0) {
-            plainEntry(.others, number: "附", appendix: true, value: report.others.isEmpty ? "沒有" : "\(report.others.count) 個")
+            plainEntry(.others, number: "附", appendix: true, value: report.others.isEmpty ? "沒有對上" : "\(report.others.count) 條")
             TocDivider()
-            plainEntry(.cannotSee, number: "附", appendix: true, value: "\(unseenCount) 個")
+            plainEntry(.cannotSee, number: "附", appendix: true, value: "\(unseenCount) 項")
             TocDivider()
             plainEntry(.diagram, number: "附", appendix: true, value: nil)
         }

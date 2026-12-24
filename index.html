@@ -475,11 +475,11 @@ function test(F, c){
 }
 // 掃描前勾了「動過」的部位，用到它的項目都不看
 const BLOCKS = {
-  brow_tattoo: [() => S.answers.browTattoo, "你說眉毛紋過或修過，不是原本的樣子"],
-  nose_surgery: [() => S.answers.noseSurgery, "你說鼻子動過，古書看的是天生的樣子"]
+  brow_tattoo: [() => S.answers.browTattoo, "你勾了紋眉或修眉，眉形是選出來的，不是天生的"],
+  nose_surgery: [() => S.answers.noseSurgery, "你勾了鼻子動過，古書講的是天生的樣子"]
 };
 const blockedWhy = key => key && BLOCKS[key] && BLOCKS[key][0]() ? BLOCKS[key][1] : null;
-const edgeLine = plain => `${plain}：剛好在中間，換個光線再掃可能會變，不算一樣，也不算不一樣`;
+const edgeLine = plain => `${plain}：剛好在交界上，換個光線再掃可能會變，不算相符也不算不同`;
 const rowStatus = r => r.pass == null ? "不判" : r.edge ? "交界" : r.pass ? "成" : "不成";
 const rowLine = r => r.blocked ? `${r.c.plain}：這一條沒看，${r.blocked}` : r.pass == null ? `${r.c.plain}：這次量不到`
   : r.edge ? edgeLine(r.c.plain) : r.pass ? r.c.yes : r.c.no;
@@ -490,7 +490,7 @@ function judgeOfficials(F){
     const rows = o.conditions.map(c => { const blocked = blockedWhy(c.blockedBy); return blocked ? { c, pass:null, blocked } : { c, ...test(F, c) }; });
     const hit = rows.find(r => r.blocked);
     if (hit) return { o, status:"不判", why:`「${hit.c.plain}」這一條沒看：${hit.blocked}`, rows };
-    if (rows.some(r => r.pass === null)) return { o, status:"不判", why:"這次量到的還不夠", rows };
+    if (rows.some(r => r.pass === null)) return { o, status:"不判", why:"這次量到的資料不夠", rows };
     const all = rows.map(rowStatus);
     return { o, status: all.includes("不成") ? "不成" : all.includes("交界") ? "交界" : "成", rows };
   });
@@ -523,7 +523,7 @@ function wuxing(F, hasHair){
     if (W.sheng[guest] === host) rel = { kind:"客生主", lines:[W.keRule.sheng] };
     else if (W.ke[guest] === host) rel = { kind:"客剋主", lines:[W.keRule.quanbian_guestKillsHost, W.keRule.bingjian_guestKillsHost] };
     else if (W.ke[host] === guest) rel = { kind:"主剋客", lines:[W.keRule.quanbian_hostKillsGuest, W.keRule.bingjian_hostKillsGuest] };
-    else if (W.sheng[host] === guest) rel = { kind:"主生客", lines:["兩本書都沒有寫到這一組，所以這裡沒有說法。"] };
+    else if (W.sheng[host] === guest) rel = { kind:"主生客", lines:["兩本書都沒有這一組的例子，古書在這裡沒有說法。"] };
   }
   return { scores:s, host, guest, weak: hs < 0.2, rel };
 }
@@ -563,17 +563,17 @@ function render(R){
   const dot = s => `<i class="dot ${s === "成" ? "d-same" : s === "不成" ? "" : s === "交界" ? "d-edge" : "d-un"}"></i>`;
   const tag = s => `<span class="tag t-v">${dot(s)}${statusWord(s)}</span>`;
   const tally = (list, unit) => { const n = s => list.filter(x => x.status === s).length;
-    return `${n("成")} ${unit}跟古書寫的一樣・${n("不成")} ${unit}不一樣・${n("交界")} ${unit}在中間・${n("不判")} ${unit}沒看`; };
+    return `${n("成")} ${unit}跟古書寫的相符・${n("不成")} ${unit}不同・${n("交界")} ${unit}在交界上・${n("不判")} ${unit}沒看`; };
   const grouped = (list, name, withUnseen) => ["成", "不成", "交界", "不判"].filter(s => withUnseen || s !== "不判").map(s => {
     const names = list.filter(x => x.status === s).map(name); return names.length ? `${statusWord(s)}的是${names.join("、")}` : ""; }).filter(Boolean).join("；");
   // 原文和估算方式，收在白話旁邊
   const NOQUOTE = "原書文字還沒逐字摘錄，這裡是白話整理。";
   const num = (k, v) => fmt(k, v).replace("°", " 度") + (RULES.features[k]?.unit === "倍" ? " 倍" : "");
   const sides = { ">=":"到這條線或更多", "<=":"到這條線或更少", ">":"超過這條線", "<":"不到這條線" };
-  const estimate = (k, c, outcome = "就寫「一樣」") => {
+  const estimate = (k, c, outcome = "就寫「相符」") => {
     const d = RULES.features[k], o = R.F[k]; if (!d) return "";
     const t = c ? (c.th ? TH(c.th) : c.value) : null;
-    return `<p style="margin-top:8px"><b>${esc(d.plainName)}</b><br>${esc(d.plainFormula)}</p><p class="small">${o && Number.isFinite(o.v) ? `你的數字：${num(k, o.v)}<br>${R.frames} 張畫面的數字由小排到大，去掉頭尾各四分之一，剩下的最大和最小差 ${num(k, o.iqr)}。` : "這次量不到。"}${t != null ? `<br>對照的線：${num(k, t)}，${sides[c.op]}${outcome}。離這條線不超過 ${edgeText(k)} 算剛好在中間。<br>古書沒有給數字，這條線是本工具暫定的。${esc(c.th ? RULES.thresholds[c.th].plain : "")}` : ""}</p>`;
+    return `<p style="margin-top:8px"><b>${esc(d.plainName)}</b><br>${esc(d.plainFormula)}</p><p class="small">${o && Number.isFinite(o.v) ? `你的數字：${num(k, o.v)}<br>${R.frames} 張畫面的數字由小排到大，去掉頭尾各四分之一，剩下的最大和最小差 ${num(k, o.iqr)}。` : "這次量不到。"}${t != null ? `<br>對照的線：${num(k, t)}，${sides[c.op]}${outcome}。離這條線不超過 ${edgeText(k)} 算在交界上，不下結論。<br>古書沒有給數字，這條線是本工具暫定的。${esc(c.th ? RULES.thresholds[c.th].plain : "")}` : ""}</p>`;
   };
   const edgeText = k => { const d = RULES.features[k], e = d.edge ?? 0, n = v => String(+v.toFixed(4)); return d.unit === "%" ? n(e * 100) + "%" : `${n(e)} ${d.unit}`; };
   const sanEst = () => estimate("santing_dev", RULES.rules.find(r => r.id === "santing-equal").when, "就寫「差不多長」") + ["santing_U","santing_M","santing_L"].map(k => estimate(k)).join("");
@@ -605,16 +605,16 @@ function render(R){
 
   // 三停
   const seg = R.hasHair ? [
-    { k:"上段", part:"額頭：從長頭髮的地方到兩眉中間", life:"年輕的時候", v:R.F.santing_U.v },
-    { k:"中段", part:"兩眉中間到鼻子下面", life:"中年", v:R.F.santing_M.v },
-    { k:"下段", part:"鼻子下面到下巴", life:"老了以後", v:R.F.santing_L.v } ] : null;
+    { k:"上段", part:"額頭：髮際到眉心", life:"初年", v:R.F.santing_U.v },
+    { k:"中段", part:"眉心到鼻子底", life:"中年", v:R.F.santing_M.v },
+    { k:"下段", part:"鼻子底到下巴", life:"晚年", v:R.F.santing_L.v } ] : null;
   const stRule = R.rules.find(r => r.part === "三停");
   const stTest = test(R.F, RULES.rules.find(r => r.id === "santing-equal").when);
   const stEdge = !!(seg && stRule && stTest.edge);
   let stHead = "";
   if (seg && stRule){
     const s = [...seg].sort((a,b) => b.v - a.v);
-    stHead = stEdge ? "臉的三段剛好在「差不多長」和「不一樣長」的中間，換個光線再掃可能會變，這次先不說。" : stRule.id === "santing-equal"
+    stHead = stEdge ? "臉的三段剛好在「差不多長」和「長短不一樣」的交界上，換個光線再掃可能會變，這次不下結論。" : stRule.id === "santing-equal"
       ? "臉的上、中、下三段差不多長。古書說這樣一生各段比較平穩。"
       : `臉的三段裡，${s[0].k}（${s[0].part}）最長，${s[2].k}最短。古書說長的那段人生（${s[0].life}）比較順，短的那段（${s[2].life}）比較辛苦。`;
   }
@@ -626,13 +626,13 @@ function render(R){
     if (!m) return { g, status:"不判", line: g.why };
     if (blockedWhy(g.blockedBy)) return { g, status:"不判", line: blockedWhy(g.blockedBy) + "。" };
     if (m.type === "santing"){
-      if (!stRule) return { g, status:"不判", line:"沒有拉頭髮線，量不到臉的上段。" };
+      if (!stRule) return { g, status:"不判", line:"沒有拉髮際線，量不到臉的上段。" };
       if (stEdge) return { g, status:"交界", line: edgeLine(m.plain) + "。", edge:true, unstable: stTest.unstable };
       const ok = stRule.id === "santing-equal";
       return { g, status: ok ? "成" : "不成", line: ok ? m.yes : m.no };
     }
     const t = test(R.F, m);
-    if (t.pass === null || t.pass === undefined) return { g, status:"不判", line:"這次量到的還不夠。" };
+    if (t.pass === null || t.pass === undefined) return { g, status:"不判", line:"這次量到的資料不夠。" };
     if (t.edge) return { g, status:"交界", line: edgeLine(m.plain) + "。", edge:true, unstable: t.unstable };
     return { g, status: t.pass ? "成" : "不成", line: t.pass ? m.yes : m.no, edge:false, unstable: t.unstable };
   });
@@ -677,7 +677,7 @@ function render(R){
           "五種形的分數：" + Object.entries(wx.scores).map(([k,v]) => k + " " + v.toFixed(2)).join("、") + "。分數最高的就是你最接近的那一形。", W.note],
         cannot:["膚色、骨架和身材，古書分五形時也要看"] })}
     </div>
-    <div class="block"><div class="small">怎麼看出來的</div>${why}五種臉形裡最像${wx.host}形。</div>
+    <div class="block"><div class="small">怎麼看出來的</div>${why}五形裡最接近${wx.host}形。</div>
     ${wx.rel ? `<div class="block"><div class="small">你也帶一點${wx.guest}形，古書對這樣的搭配怎麼說</div>${relLines.map(l => `<div style="margin-top:6px">${esc(l)}</div>`).join("")}${wx.rel.kind.includes("剋") ? `<div class="small" style="margin-top:6px">兩本古書的看法相反，所以兩種都列出來。</div>` : ""}${info({ noQuote:NOQUOTE, plain:wx.rel.lines.join(" "), terms:[`主要的那一形古書叫「主形」，帶到的那一形叫「兼形」。你這一組是${relPlain}。`] })}</div>` : ""}
     <div class="block small">${W.notFaultPlain}<br>古書分這五種形要看全身和膚色，這次只看臉，所以是推估。</div>
   </div>
@@ -685,7 +685,7 @@ function render(R){
   <h2>五官</h2>
   <div class="card">
     <div class="block">${W.guan}
-      <div class="small" style="margin-top:6px">${tally(OF, "項")}。沒看的、在中間的，都不算一樣，也不算不一樣。「十年」只是概數。點每一項看細節。</div>${info({ noQuote:NOQUOTE, plain:W.guan, terms:[W.guanTerms, "古書把耳、眉、眼、鼻、口叫「五官」。"] })}</div>
+      <div class="small" style="margin-top:6px">${tally(OF, "項")}。沒看的、在交界上的，都不算相符，也不算不同。「十年」只是概數。點每一項看細節。</div>${info({ noQuote:NOQUOTE, plain:W.guan, terms:[W.guanTerms, "古書把耳、眉、眼、鼻、口叫「五官」。"] })}</div>
   </div>
   ${OF.map(x => `
   <div class="card">
@@ -693,7 +693,7 @@ function render(R){
       <summary><div style="flex:1"><div>${tag(x.status)}<b>${x.o.plain}</b></div><div class="small" style="margin-top:4px">${esc(offLine(x))}</div></div></summary>
       <div class="block small">${esc(x.o.governs)}</div>
       ${x.rows.length ? `<div class="block"><div class="small" style="margin-bottom:6px">你的結果</div>${x.rows.map(r => `<div style="margin:6px 0">${tag(rowStatus(r))}${esc(rowLine(r))}${r.unstable ? `<div class="small warn">30 張畫面之間差很多，只當參考</div>` : ""}</div>`).join("")}</div>` : ""}
-      ${x.o.notMeasured ? `<div class="block small">古書還看 ${x.o.notMeasured.length} 處，這次沒看。${x.status === "成" ? "這裡的「一樣」只包含看得到的幾條。" : ""}</div>` : ""}
+      ${x.o.notMeasured ? `<div class="block small">古書還看 ${x.o.notMeasured.length} 處，這次沒看。${x.status === "成" ? "這裡的「相符」只包含看得到的幾條。" : ""}</div>` : ""}
       <div class="block"><div class="small" style="margin-bottom:4px">古書寫的樣子</div>${esc(x.o.baihua)}${info({ noQuote:NOQUOTE, plain:x.o.baihua, source:x.o.source, terms:[x.o.terms], lit:x.o.litPlain, est:x.o.conditions.map(c => estimate(c.feature, c)).join(""), cannot:x.o.notMeasured })}</div>
     </details>
   </div>`).join("")}
@@ -841,33 +841,33 @@ function liunianOf(age){
   const next = T.find(r => xu + 1 >= r.from && xu + 1 <= r.to);
   return { xu, hit, next };
 }
-const statusWord = s => s === "成" ? "一樣" : s === "不成" ? "不一樣" : s === "交界" ? "在中間" : "沒看";
+const statusWord = s => s === "成" ? "相符" : s === "不成" ? "不同" : s === "交界" ? "在交界上" : "沒看";
 
 function buildPack(profile){
   const { R, PAL, stRule, stEdge, others, seg } = CUR;
   const W = RULES.wuxing, T = W.types, wx = R.wx;
   const pack = [];
   const add = (title, text, key) => { pack.push({ id: "E" + (pack.length + 1), title, text, key }); };
-  add("這次沒看到的東西", "這份報告只看臉的形狀（長短、寬窄、斜不斜）。古書還要看的這些，這次都沒看：" + RULES.cannotSee.map(c => `${c.plain}（${c.name}）：${c.why}${c.yuanwen ? `（古書：${c.yuanwen}，意思是：${c.baihua}）` : ""}`).join("；") + "。另外，古書說的，沒有人證明過是對的。", "cannot");
-  add(`臉形：${wx.host}形人（${T[wx.host].plainShape}）`, `這次量到：臉的長是寬的 ${R.F.face_aspect.v.toFixed(2)} 倍，額頭的寬是下巴兩邊的 ${R.F.fore_jaw.v.toFixed(2)} 倍，下巴轉角是 ${R.F.jaw_angle.v.toFixed(0)} 度。五種臉形裡最像${wx.host}形（${T[wx.host].plainShape}）${wx.guest ? `，也帶一點${wx.guest}形` : ""}${wx.weak ? "，但是不太明顯" : ""}。怎麼算是哪一形，是這個 app 先定的；古書本來要看全身和皮膚的顏色，這裡只看臉，所以只是大概。\n古書：${T[wx.host].yuanwen}（意思是：${T[wx.host].plainLine}）\n${W.notFaultPlain}\n${W.terms}${wx.rel ? "\n帶到的那一形：" + wx.rel.lines.join(" ") : ""}\n出處：${W.source}`, "wuxing");
-  add("五官怎麼算", W.guan + W.guanTerms + "「十年」只是大概的數字。沒看的、在中間的，都不能當成一樣，也不能當成不一樣。", "guan");
+  add("這次沒看到的東西", "這份報告只看臉的形狀（比例、長短、角度）。古書還要看的這些，這次都沒看：" + RULES.cannotSee.map(c => `${c.plain}（${c.name}）：${c.why}${c.yuanwen ? `（古書：${c.yuanwen}，白話：${c.baihua}）` : ""}`).join("；") + "。另外，古書的說法沒有人驗證過。", "cannot");
+  add(`臉形：${wx.host}形人（${T[wx.host].plainShape}）`, `量測：臉長是寬的 ${R.F.face_aspect.v.toFixed(2)} 倍，額寬是下顎的 ${R.F.fore_jaw.v.toFixed(2)} 倍，下顎角 ${R.F.jaw_angle.v.toFixed(0)} 度。五形裡最接近${wx.host}形（${T[wx.host].plainShape}）${wx.guest ? `，也帶一點${wx.guest}形` : ""}${wx.weak ? "，但特徵不明顯" : ""}。用比例算哪一形是本工具暫定的算法；五行形本來要看全身和膚色，這裡只是臉形推估。\n古書：${T[wx.host].yuanwen}（白話：${T[wx.host].plainLine}）\n${W.notFaultPlain}\n${W.terms}${wx.rel ? "\n兼形（帶到的那一形）：" + wx.rel.lines.join(" ") : ""}\n出處：${W.source}`, "wuxing");
+  add("五官怎麼算", W.guan + W.guanTerms + "「十年」只是概數。沒看的、在交界上的，都不能當成相符，也不能當成不同。", "guan");
   R.officials.forEach(x => {
-    const rows = x.rows.map(r => `${statusWord(rowStatus(r))}：${rowLine(r)}（古書的說法：${r.c.label}）`).join("；");
-    add(`五官・${x.o.plain}（${x.o.name}）：${x.status === "成" ? "量得到的都一樣" : statusWord(x.status)}`, `${x.o.name}：${x.o.governs}。\n這次結果：${x.status === "不判" ? "沒看，" + x.why : rows}${x.o.notMeasured ? `\n量不到的：${x.o.notMeasured.join("、")}` : ""}\n古書寫的樣子：${x.o.baihua}\n${x.o.terms}\n出處：${x.o.source}`, x.o.id);
+    const rows = x.rows.map(r => `${statusWord(rowStatus(r))}：${rowLine(r)}（古書的條件：${r.c.label}）`).join("；");
+    add(`五官・${x.o.plain}（${x.o.name}）：${x.status === "成" ? "量得到的條件都相符" : statusWord(x.status)}`, `${x.o.name}：${x.o.governs}。\n這次結果：${x.status === "不判" ? "沒看，" + x.why : rows}${x.o.notMeasured ? `\n量不到的：${x.o.notMeasured.join("、")}` : ""}\n古書寫的樣子（白話整理）：${x.o.baihua}\n${x.o.terms}\n出處：${x.o.source}`, x.o.id);
   });
   if (seg && stRule){
-    add(`臉的三段（三停）：${stEdge ? "剛好在中間" : stRule.id === "santing-equal" ? "差不多長" : "不一樣長"}`, seg.map(s => `${s.k}（${s.part}，管${s.life}）是平均的 ${s.v.toFixed(2)} 倍`).join("；") + `。\n古書：${stRule.yuanwen}\n意思是：${stRule.baihua}\n${stRule.terms}\n出處：${stRule.source}`, "santing");
-  } else add("臉的三段（三停）：沒看", "沒有拉頭髮線，量不到臉的上段。", "santing");
-  others.forEach(r => add(r.headline || r.part, `${r.baihua}${r.yuanwen ? "\n古書：" + r.yuanwen : ""}\n${r.terms}${r.experimental ? "\n這一項還在試，手機還量不準，看看就好。" : ""}${r.note ? "\n" + r.note : ""}\n出處：${r.source}`, r.id));
+    add(`臉的三段（三停）：${stEdge ? "在交界上，不下結論" : stRule.id === "santing-equal" ? "差不多長" : "長短不一"}`, seg.map(s => `${s.k}（${s.part}，管${s.life}）是平均的 ${s.v.toFixed(2)} 倍`).join("；") + `。\n古書：${stRule.yuanwen}\n白話：${stRule.baihua}\n${stRule.terms}\n出處：${stRule.source}`, "santing");
+  } else add("臉的三段（三停）：沒看", "沒有拉髮際線，量不到臉的上段。", "santing");
+  others.forEach(r => add(r.headline || r.part, `${r.baihua}${r.yuanwen ? "\n古書：" + r.yuanwen : ""}\n${r.terms}${r.experimental ? "\n這是實驗項目，深度還量不準，只當參考。" : ""}${r.note ? "\n" + r.note : ""}\n出處：${r.source}`, r.id));
   PAL.forEach(x => {
     const g = x.g;
-    add(`十二件事（十二宮）・${g.topic}（${g.name}）：${x.status === "成" ? "量得到的部分一樣" : x.status === "不成" ? "量得到的部分不一樣" : x.status === "交界" ? "量得到的部分在中間" : "沒看"}`, `位置：${g.where}${g.whereTerm ? `（古書叫${g.whereTerm}）` : ""}。\n這次結果：${x.line}${g.notMeasured && x.status !== "不判" ? "\n" + g.notMeasured : ""}${g.yuanwen ? `\n古書：${g.yuanwen}（意思是：${g.baihua}）` : ""}${g.terms ? "\n" + g.terms : ""}${g.note ? "\n" + g.note : ""}${g.source ? "\n出處：" + g.source : ""}`, "gong-" + g.id);
+    add(`十二件事（十二宮）・${g.topic}（${g.name}）：${x.status === "成" ? "量得到的部分相符" : x.status === "不成" ? "量得到的部分不同" : x.status === "交界" ? "量得到的部分在交界上" : "沒看"}`, `位置：${g.where}${g.whereTerm ? `（古書叫${g.whereTerm}）` : ""}。\n這次結果：${x.line}${g.notMeasured && x.status !== "不判" ? "\n" + g.notMeasured : ""}${g.yuanwen ? `\n古書：${g.yuanwen}（白話：${g.baihua}）` : ""}${g.terms ? "\n" + g.terms : ""}${g.note ? "\n" + g.note : ""}${g.source ? "\n出處：" + g.source : ""}`, "gong-" + g.id);
   });
   const ln = liunianOf(profile?.age);
   if (ln){
     const keyOf = k => pack.find(e => e.key === k)?.id;
-    const desc = r => r ? `${r.name}（${r.where}）${r.layer ? "，屬於" + r.layer : ""}${r.link && keyOf(r.link) ? `，這裡量到什麼，看［${keyOf(r.link)}］` : "，這裡這次沒有量"}` : "臉的外圈（〈流年運氣部位歌〉76 歲以後走到這裡），這次沒看";
-    add(`今年走到哪裡（流年）：虛歲 ${ln.xu} 歲`, `${RULES.liunian.note}\n今年（虛歲 ${ln.xu}）走到：${desc(ln.hit)}。\n明年（虛歲 ${ln.xu + 1}）走到：${desc(ln.next)}。${profile.gender ? `\n性別：${profile.gender}，古時候從${profile.gender === "男" ? "左" : "右"}邊開始算。` : ""}\n出處：${RULES.liunian.source}`, "liunian");
+    const desc = r => r ? `${r.name}（${r.where}）${r.layer ? "，屬於" + r.layer : ""}${r.link && keyOf(r.link) ? `，這個部位的量測結果見［${keyOf(r.link)}］` : "，這個部位這次沒有對應的量測"}` : "超出〈流年運氣部位歌〉正面路線（76 歲以後在臉的外圈），這次沒看";
+    add(`今年的流年：虛歲 ${ln.xu} 歲`, `${RULES.liunian.note}\n今年（虛歲 ${ln.xu}）走到：${desc(ln.hit)}。\n明年（虛歲 ${ln.xu + 1}）走到：${desc(ln.next)}。${profile.gender ? `\n性別：${profile.gender}，傳統從${profile.gender === "男" ? "左" : "右"}邊起算。` : ""}\n出處：${RULES.liunian.source}`, "liunian");
   }
   return pack;
 }

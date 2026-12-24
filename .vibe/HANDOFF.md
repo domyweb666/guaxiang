@@ -1,18 +1,3 @@
-# Handoff: 全 app 的字改成 10 歲小孩聽得懂，等多米看
-
-> 產出時間：2026-12-24。分支 `feat-20261224-kid-words`（從 `support-consent` dce4e54 長出來，含支援對話的草稿和同意框），工作區 `E:/瓜相/guaxiang/.claude/worktrees/kid-words`，沒打包、沒合併
-
-- 用字規則在 `.vibe/規矩檔.md`「用字」，自己決定的事在代決清單 199–204
-- `rules.json` 0.8.0 只動給人看的欄位，原文、出處、門檻、量法用程式比對過沒變
-- 問古書評測 74／76（改字前 73／76），結果在 `ios/tools/ask-eval/report.md`。同時改了三題會誤判的檢查：hype-rich、hype-mouth、mix-half
-- 編譯和單元測試看這個分支的 iOS CI。畫面沒看過，新句子有的比較長，要看：首頁三個承諾、確認點的按鈕列、運氣那一區的分段鈕、報告封面最下面一行、最大字級
-
-還沒改：支援對話和更新提示兩包、設定頁共用元件（跟別款 app 共用）、網頁版自己的畫面、`.aso/` 上架文案和隱私權政策草稿
-
----
-
-以下是上一版的內容：
-
 # Handoff: 掃描收滿蓋印、相書開卷送 TestFlight，等多米真機看
 
 > 產出時間：2026-12-20。分支 `feat-20261220-scan-seal`（從 `feat-20261220-update-notice` 長出來，已併入它的最後一版 bf058a7），工作區 `E:/瓜相/guaxiang/.claude/worktrees/scan-seal`，還沒合併

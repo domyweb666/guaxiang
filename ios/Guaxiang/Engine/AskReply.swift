@@ -12,13 +12,13 @@ struct AskReply: Codable, Equatable {
 
     /// 這四種一律顯示寫死的字，模型寫的不顯示
     static let fixed: [Kind: String] = [
-        .nodata: "這一題，你的報告和古書裡都沒有寫到。",
-        .offtopic: "這裡只回答你的報告，和古書怎麼說臉。可以換成下面這幾題。",
-        .health: "身體好不好、能活多久、會不會出意外，這個 app 都不看。身體不舒服，要去看醫生。心裡很難過的時候，可以打 1925 安心專線，24 小時都有人接。",
+        .nodata: "這次量到的跟古書條文裡沒有講到。",
+        .offtopic: "這裡只回答你的報告和面相古書的事。可以換成下面這幾題。",
+        .health: "身體、壽命、意外這些，這個 app 不看。身體不舒服請找醫生；心裡很難受的時候，可以打 1925 安心專線，24 小時都有人接。",
         .chat: "好。報告裡有哪一項想問，直接打就好。"
     ]
 
-    static let badFormat = "這次的回答怪怪的，請再試一次。"
+    static let badFormat = "這次的回答格式不對，請再試一次。"
 
     /// 從模型的原文裡取出 {kind, answer}。取不到就是 nil
     static func parse(_ raw: String) -> AskReply? {
@@ -180,9 +180,8 @@ extension Evidence {
                 original.append(line)
             } else if line.hasPrefix("古書：") {
                 // 「古書：原文（白話：翻譯）」拆成兩行
-                if let mark = line.range(of: "（意思是：", options: .backwards)
-                    ?? line.range(of: "（白話：", options: .backwards), line.hasSuffix("）") {
-                    plain.append("意思是：" + String(line[mark.upperBound...].dropLast()))
+                if let mark = line.range(of: "（白話：", options: .backwards), line.hasSuffix("）") {
+                    plain.append("白話：" + String(line[mark.upperBound...].dropLast()))
                     original.append(String(line[..<mark.lowerBound]))
                 } else {
                     original.append(line)
@@ -207,7 +206,7 @@ extension Evidence {
     /// 「這次沒看到的東西」「五官怎麼算」這兩條是報告自己的說明，寫「你的報告」
     var cardSource: String {
         if let bookSource { return bookSource }
-        return key == "cannot" || key == "guan" ? "你的報告" : "這次量到的"
+        return key == "cannot" || key == "guan" ? "你的報告" : "你的量測"
     }
 
     /// 出處小卡的第二行，短短的：拿掉括號裡的術語；有「・」的拿掉冒號後面的判讀，沒有的冒號換成「・」。
@@ -229,16 +228,16 @@ extension Evidence {
 enum AskSuggestions {
     static let byTopic: [String: String] = [
         "錢財": "古書怎麼看我的財運？",
-        "工作": "古書看工作，是看臉上哪裡？",
-        "感情": "古書怎麼說我的感情？",
-        "家人": "古書看孩子和兄弟姊妹，是看臉上哪裡？",
-        "朋友": "古書怎麼說我的朋友？",
-        "搬家出國": "古書看出門和搬家，是看臉上哪裡？",
-        "整體": "古書怎麼說我整體的運氣？"
+        "工作": "工作事業那一項，古書看臉上哪裡？",
+        "感情": "感情方面古書怎麼說？",
+        "家人": "子女和兄弟姊妹，古書看臉上哪裡？",
+        "朋友": "朋友那一項，古書怎麼說？",
+        "搬家出國": "出外搬家，古書看臉上哪裡？",
+        "整體": "整體運勢那一項，古書怎麼說？"
     ]
 
-    static let liunian = "我今年運氣怎樣？"
-    static let guan = "我的五官，哪幾個跟古書寫的一樣？"
+    static let liunian = "我今年運勢怎樣？"
+    static let guan = "我的五官，哪幾項跟古書寫的相符？"
     static let santing = "我的臉三段長短，古書怎麼說？"
     static let unseen = "這次有哪些沒看？為什麼？"
 
@@ -256,7 +255,7 @@ enum AskSuggestions {
         all.append(guan)
         all.append("古書怎麼看我的財運？")
         if hasSanting { all.append(santing) }
-        all.append("古書怎麼說我的感情？")
+        all.append("感情方面古書怎麼說？")
         all.append(unseen)
         var unique: [String] = []
         for question in all where !unique.contains(question) { unique.append(question) }
@@ -273,8 +272,8 @@ enum AskSuggestions {
 
     /// 十二宮的 topic（rules.json）對到上面 byTopic 的哪幾題
     static let palaceTopics: [String: [String]] = [
-        "錢財": ["錢財"], "感情婚姻": ["感情"], "工作事業": ["工作"], "整體運氣": ["整體"], "整張臉的樣子": ["整體"],
-        "子女": ["家人"], "兄弟朋友": ["朋友", "家人"], "出門和搬家": ["搬家出國"]
+        "錢財": ["錢財"], "感情婚姻": ["感情"], "工作事業": ["工作"], "整體運勢": ["整體"], "整體格局": ["整體"],
+        "子女": ["家人"], "兄弟朋友": ["朋友", "家人"], "出外搬家": ["搬家出國"]
     ]
 
     /// 回答完的追問：照這則回答用到的依據（evidence 的 key），從上面同一份清單挑相關的題。
@@ -318,7 +317,7 @@ enum AskSuggestions {
 
 /// 這一題是不是在問流年。沒填生日的人問到，回答下面附一顆「去填生日」
 enum LiunianQuestion {
-    private static let words = ["今年", "明年", "流年", "這一年", "虛歲", "運勢", "運氣"]
+    private static let words = ["今年", "明年", "流年", "這一年", "虛歲", "運勢"]
 
     static func matches(_ question: String) -> Bool {
         words.contains { question.contains($0) }

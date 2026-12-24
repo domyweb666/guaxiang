@@ -48,17 +48,17 @@ enum ManualMarks {
     /// 給人看的名字。左右是本人的左右（照片跟照鏡子一樣左右相反，所以看到的也是這一邊）
     static func name(_ lm: LM) -> String {
         switch lm {
-        case .glabella: return "兩眉中間"
-        case .subnasale: return "鼻子下面"
+        case .glabella: return "眉心"
+        case .subnasale: return "鼻子底"
         case .chin: return "下巴"
         case .browHeadR: return "右眉頭"
         case .browTailR: return "右眉尾"
         case .browHeadL: return "左眉頭"
         case .browTailL: return "左眉尾"
-        case .eyeInnerR: return "右眼眼頭"
-        case .eyeOuterR: return "右眼眼尾"
-        case .eyeInnerL: return "左眼眼頭"
-        case .eyeOuterL: return "左眼眼尾"
+        case .eyeInnerR: return "右眼內眼角"
+        case .eyeOuterR: return "右眼外眼角"
+        case .eyeInnerL: return "左眼內眼角"
+        case .eyeOuterL: return "左眼外眼角"
         case .mouthR: return "右嘴角"
         case .mouthL: return "左嘴角"
         default: return lm.rawValue

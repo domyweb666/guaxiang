@@ -71,7 +71,7 @@ struct ConfirmMarksView: View {
             BottomBar {
                 Button("看報告") { model.finish(hairRatio: ratio(), hairY: draft.lineY, edits: draft.edits) }
                     .buttonStyle(.primary)
-                Button("我有瀏海，跳過（三段就不看）") { model.finish(hairRatio: nil, edits: draft.edits) }
+                Button("我有瀏海，跳過（三段不看）") { model.finish(hairRatio: nil, edits: draft.edits) }
                     .buttonStyle(.textOnly)
             }
         }
@@ -83,7 +83,7 @@ struct ConfirmMarksView: View {
 
     private func page(scrolls: Bool) -> some View {
         VStack(alignment: .leading, spacing: Theme.group) {
-            PageTitle(title: "看看點準不準", lead: "點歪了就拖回去。紅線要放在額頭開始長頭髮的地方。", pushed: true)
+            PageTitle(title: "確認標註", lead: "點標歪了就拖回去，紅線放在額頭長頭髮的地方。", pushed: true)
             if let setup {
                 MarkBoard(setup: setup, draft: $draft)
                     .frame(height: scrolls ? Theme.boardScrollHeight : nil)
@@ -447,14 +447,14 @@ private struct MarkBoard: View {
             .frame(width: Theme.touch, height: Theme.touch)
             .accessibilityElement()
             .accessibilityLabel(ManualMarks.name(lm))
-            .accessibilityValue(adjusted ? "你移過了" : "還沒移")
-            .accessibilityHint("上下滑可以移高移低，往左、往右、放回原位在動作裡")
+            .accessibilityValue(adjusted ? "手動調過" : "原位")
+            .accessibilityHint("上下滑動調高低，左右移和還原在動作裡")
             .accessibilityAdjustableAction { direction in
                 nudge(.point(lm), dx: 0, dy: direction == .increment ? -1 : 1)
             }
             .accessibilityAction(named: "往左移") { nudge(.point(lm), dx: -1, dy: 0) }
             .accessibilityAction(named: "往右移") { nudge(.point(lm), dx: 1, dy: 0) }
-            .accessibilityAction(named: "放回原位") { draft.edits.reset(lm) }
+            .accessibilityAction(named: "還原") { draft.edits.reset(lm) }
             .position(p)
     }
 
@@ -466,7 +466,7 @@ private struct MarkBoard: View {
         return Color.clear
             .frame(height: 0)
             .overlay(alignment: above ? .bottomTrailing : .topTrailing) {
-                Text("頭髮線")
+                Text("髮際")
                     .font(.footnote.weight(.semibold))
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .foregroundStyle(Theme.onAccent)
@@ -479,8 +479,8 @@ private struct MarkBoard: View {
                     .padding(.trailing, Theme.group)
                     .padding(above ? .bottom : .top, Theme.tight)
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("頭髮線")
-                    .accessibilityHint("上下滑可以移動紅線")
+                    .accessibilityLabel("髮際線")
+                    .accessibilityHint("上下滑動移動紅線")
                     .accessibilityAdjustableAction { direction in
                         nudge(.hairline, dx: 0, dy: direction == .increment ? -1 : 1)
                     }
@@ -558,20 +558,20 @@ private struct NudgeBar: View {
 
     private var title: String {
         switch draft.selected {
-        case .some(.hairline): return "頭髮線"
+        case .some(.hairline): return "髮際線"
         case .some(.point(let lm)): return ManualMarks.name(lm)
-        case .none: return setup.origin.isEmpty ? "把紅線拖到開始長頭髮的地方" : "點一下要移的點，或直接拖"
+        case .none: return setup.origin.isEmpty ? "拖紅線到髮際" : "點一下要調的點，或直接拖"
         }
     }
 
     private var detail: String {
         let count = draft.edits.adjusted.count
         switch draft.selected {
-        case .some(.hairline): return "上下拖，或按旁邊的按鈕，一次移一點點"
+        case .some(.hairline): return "上下拖，或用旁邊的按鈕微調"
         case .some(.point(let lm)):
-            return draft.edits.moves[lm] != nil ? "移過了。只能在原來的地方附近移" : "只能在原來的地方附近移"
+            return draft.edits.moves[lm] != nil ? "調過了。只能在原位附近移" : "只能在原位附近移"
         case .none:
-            return count > 0 ? "你移了 \(count) 個點" : "都很準的話，就看報告"
+            return count > 0 ? "調了 \(count) 個點" : "沒問題就直接看報告"
         }
     }
 
@@ -587,7 +587,7 @@ private struct NudgeBar: View {
                 nudge("chevron.down", "往下移", .point(lm), dx: 0, dy: 1)
                 nudge("chevron.right", "往右移", .point(lm), dx: 1, dy: 0)
                 if draft.edits.moves[lm] != nil {
-                    Button("放回") { draft.edits.reset(lm) }
+                    Button("還原") { draft.edits.reset(lm) }
                         .font(.subheadline.weight(.semibold))
                         .frame(minWidth: Theme.touch, minHeight: Theme.touch)
                 }

@@ -43,7 +43,7 @@ struct AnnotatedPhoto: View {
         self.note = note
     }
 
-    static let noPhotoNote = "這份報告沒有留照片，這張臉是畫的。再掃一次，你的照片和點會放在這裡。"
+    static let noPhotoNote = "這份報告沒有留照片，這張是示意臉。再掃一次，照片和標註會放在這裡。"
 
     var body: some View {
         if let photo {
@@ -146,27 +146,27 @@ struct AnnotatedPhoto: View {
     private func label(_ photo: FacePhoto) -> String {
         let zones =
             photo.marks.hairY == nil
-            ? "臉的中段、下段分開的地方" : "臉的上段、中段、下段分開的地方"
+            ? "臉的中段、下段的分界" : "臉的上段、中段、下段的分界"
         let officials = LineFace.Callout.officials.map(\.label).joined(separator: "、")
         let topics = labeledPalaces.map(\.palace.topic).joined(separator: "、")
         switch mode {
         case .overview:
-            if palacesInOverview { return "你的照片，標出\(zones)，和運氣看的地方：" + topics }
+            if palacesInOverview { return "你的照片，標出\(zones)，和運勢看的位置：" + topics }
             return "你的照片，標出\(officials)，和\(zones)"
         case .officials:
             return "你的照片，標出\(officials)"
         case .santing:
             return "你的照片，標出\(zones)"
         case .palaces:
-            guard !labeledPalaces.isEmpty else { return "你的照片，運氣這次都沒看" }
-            return "你的照片，標出運氣看的地方：" + topics
+            guard !labeledPalaces.isEmpty else { return "你的照片，運勢這次都沒看" }
+            return "你的照片，標出運勢看的位置：" + topics
         }
     }
 
     /// 「你手動調了 N 個點」。沒調、或之前版本掃的就沒有這一句
     private func adjustedLine(_ photo: FacePhoto) -> String? {
         let n = photo.marks.adjustedCount
-        return n > 0 ? "你自己移了 \(n) 個點" : nil
+        return n > 0 ? "你手動調了 \(n) 個點" : nil
     }
 
     // MARK: 裁切
