@@ -1,0 +1,47 @@
+# Codemagic：GitHub 的 macOS 機器排不到時，換這裡跑（步驟照 .github/workflows/ios-ci.yml，那邊改了這裡要跟著改）。
+# 免費額度每月 250 分鐘（M2），所以沒有寫 triggering：推送不會自動跑，要用 API 或網頁按 Start new build。
+# 不簽章、不碰任何金鑰、不上傳 TestFlight。
+workflows:
+  ios-check:
+    name: 編譯與單元測試
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      xcode: "26.3"
+      vars:
+        XCODEGEN_VERSION: "2.46.0"
+        XCODEGEN_SHA256: "4d9e34b62172d645eed6457cac13fc222569974098ef4ee9c3368bedf0196806"
+        SIMULATOR: "platform=iOS Simulator,name=iPhone 17"
+    scripts:
+      - name: 提示詞跟 prompt.js 一字不差
+        script: cd ios && node tools/check-prompt.mjs
+      - name: 產生 Xcode 專案
+        script: |
+          set -euo pipefail
+          mkdir -p "$CM_BUILD_DIR/out"
+          curl -fsSL -o /tmp/xcodegen.zip "https://github.com/yonaskolb/XcodeGen/releases/download/${XCODEGEN_VERSION}/xcodegen.zip"
+          echo "${XCODEGEN_SHA256}  /tmp/xcodegen.zip" | shasum -a 256 -c -
+          unzip -q /tmp/xcodegen.zip -d /tmp
+          cd ios
+          xcodebuild -version
+          /tmp/xcodegen/bin/xcodegen generate --spec project.yml
+          grep -q "rules.json in Resources" Guaxiang.xcodeproj/project.pbxproj
+          grep -q "PrivacyInfo.xcprivacy in Resources" Guaxiang.xcodeproj/project.pbxproj
+      - name: 編譯模擬器版
+        script: |
+          cd ios
+          L="$CM_BUILD_DIR/out/build.log"
+          xcodebuild build-for-testing -project Guaxiang.xcodeproj -scheme Guaxiang \
+            -destination "$SIMULATOR" -derivedDataPath DerivedData CODE_SIGN_IDENTITY=- > "$L" 2>&1 || true
+          grep -E "error:|TEST BUILD" "$L" | sort -u | head -100
+          grep -q "TEST BUILD SUCCEEDED" "$L"
+      - name: 跑單元測試
+        script: |
+          cd ios
+          L="$CM_BUILD_DIR/out/test.log"
+          xcodebuild test-without-building -project Guaxiang.xcodeproj -scheme Guaxiang \
+            -destination "$SIMULATOR" -derivedDataPath DerivedData > "$L" 2>&1 || true
+          grep -E "error:|failed|SupportChatConsent|Executed|TEST EXECUTE" "$L" | head -100
+          grep -q "TEST EXECUTE SUCCEEDED" "$L"
+    artifacts:
+      - out/*.log
