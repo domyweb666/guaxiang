@@ -20,7 +20,7 @@ enum LocalAnswer {
         if question == AskSuggestions.liunian { return true }
         if question == AskSuggestions.santing { return report.segments != nil }
         guard let topics = palaceTopics(for: question) else { return false }
-        return report.palaces.contains { $0.status != .unjudged && topics.contains($0.palace.topic) }
+        return report.fortunes.contains { $0.status != .unjudged && topics.contains($0.palace.topic) }
     }
 
     static let lockedLine = "這部分在完整版裡。"
@@ -80,7 +80,9 @@ enum LocalAnswer {
             let names = report.rules.cannotSee.map(\.plain).joined(separator: "、")
             lines.append("這份報告只看臉的形狀。\(names)，這次都沒看。古書的說法沒有人驗證過。\(cite("cannot"))")
         } else if let topics = palaceTopics(for: question) {
-            for x in report.palaces where topics.contains(x.palace.topic) {
+            // 鎖著的時候，量到了的（整體格局跟三段是同一個結果）不講
+            for x in report.palaces
+            where topics.contains(x.palace.topic) && (!report.hasLocks || x.status == .unjudged) {
                 let tag = cite("gong-" + x.palace.id)
                 if x.status == .unjudged {
                     lines.append("\(x.palace.topic)這一項這次沒看。\(x.palace.why ?? "")\(tag)")

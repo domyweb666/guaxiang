@@ -132,6 +132,11 @@ final class PaywallTests: XCTestCase {
         XCTAssertTrue(pack.contains { $0.key == "gong-ming" })
         XCTAssertTrue(pack.contains { $0.key == "santing" })
         XCTAssertFalse(LocalAnswer.isLocked("整體運勢那一項，古書怎麼說？", report: r))
+        // 有拉髮際線時，整體格局就是三段的結果，不能從這一題漏出來
+        let hair = try report { $0.answers.browTattoo = true }
+        let hairPack = Pack.build(hair, profile: nil, locked: true)
+        let whole = LocalAnswer.reply("整體運勢那一項，古書怎麼說？", report: hair, pack: hairPack, age: nil, year: 2026)
+        XCTAssertFalse(try XCTUnwrap(whole).answer.contains("整體格局"))
         XCTAssertFalse(LocalAnswer.isLocked(AskSuggestions.santing, report: r))
         XCTAssertTrue(LocalAnswer.isLocked("古書怎麼看我的財運？", report: r))
     }
@@ -164,6 +169,41 @@ final class PaywallTests: XCTestCase {
         XCTAssertFalse(LocalAnswer.isLocked(AskSuggestions.guan, report: r))
         lock(true, bought: true)
         XCTAssertFalse(locked.contains { LocalAnswer.isLocked($0, report: r) })
+    }
+
+    /// 給 AI 的那句指令不出現在畫面看得到的依據裡
+    func testInstructionOnlyGoesToAI() throws {
+        let pack = Pack.build(try report(), profile: nil, locked: true)
+        XCTAssertFalse(pack.contains { $0.text.contains("只能回答") })
+        let sent = Pack.forAI(pack)
+        XCTAssertEqual(sent.filter { $0.text.contains("只能回答") }.map(\.key), [Pack.lockedKey])
+        XCTAssertEqual(sent.map(\.id), pack.map(\.id))
+    }
+
+    /// 收費打開前、退款之前問到的鎖住內容，畫面上換掉；買了就回來。沒鎖的回答不動
+    @MainActor
+    func testOldAnswersAreHidden() throws {
+        let r = try report()
+        let full = Pack.build(r, profile: nil)
+        func entry(_ key: String) throws -> ChatEntry {
+            let id = try XCTUnwrap(full.first { $0.key == key }?.id)
+            var e = ChatEntry(q: "問", a: "結論［\(id)］。", pack: full, t: Date())
+            e.kind = .answer
+            return e
+        }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let chat = AskChat(report: r, storage: Storage(directory: folder))
+        for key in ["gong-caibo", "santing"] {
+            let old = try entry(key)
+            XCTAssertTrue(chat.shown(old).onlyLocked, key)
+            XCTAssertFalse(chat.shown(old).pack.contains { $0.key == key }, key)
+            lock(true, bought: true)
+            XCTAssertEqual(chat.shown(old), old)
+            lock(true)
+        }
+        let free = try entry("wuxing")
+        XCTAssertEqual(chat.shown(free), free)
     }
 
     /// 一般的回答要算題數

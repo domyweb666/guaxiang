@@ -24,6 +24,9 @@ const ask = read("ios/Guaxiang/Ask/AskClient.swift");
 const endpoint = ask.match(/static let endpoint = "([^"]*)"/)?.[1] ?? "";
 check(/^https:\/\//.test(endpoint), "問古書有中繼站網址", "中繼站部署好後，把網址填進 AskClient.swift 的 AskConfig.endpoint");
 
+check(/static let live = true/.test(read("ios/Guaxiang/Store/Paywall.swift")),
+  "收費開關打開了", "App Store Connect 建好內購項目後，把 Store/Paywall.swift 的 live 改成 true");
+
 // 3. 設定頁的回饋信箱、隱私權政策、App Store ID
 const settings = read("ios/Guaxiang/Settings/SettingsView.swift");
 for (const [key, label] of [["appStoreID", "App Store ID"], ["supportEmail", "回饋信箱"], ["privacyURL", "隱私權政策網址"]]) {

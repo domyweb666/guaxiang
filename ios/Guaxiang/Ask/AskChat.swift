@@ -16,6 +16,9 @@ final class AskChat: ObservableObject {
     private let storage: Storage
     private let client: AskClient
     private var task: Task<Void, Never>?
+    /// 沒買完整版也看得到的依據。舊回答引用了別的，就是鎖住的內容
+    private lazy var freePack = Pack.build(report, profile: nil, locked: true)
+    private var checked: [UUID: Bool] = [:]
 
     init(report: Report, storage: Storage = .shared, client: AskClient = AskClient()) {
         self.report = report
@@ -37,6 +40,32 @@ final class AskChat: ObservableObject {
             if out.waiting { out.error = interrupted }
             return out
         }
+    }
+
+    /// 畫面上顯示的那一則。收費打開前問的、退款之前問的，講到鎖住內容的換成「在完整版裡」；存檔不動，買了就回來
+    func shown(_ entry: ChatEntry) -> ChatEntry {
+        guard hides(entry) else { return entry }
+        var out = entry
+        out.pack = freePack
+        out.showLocked()
+        return out
+    }
+
+    private func hides(_ entry: ChatEntry) -> Bool {
+        guard report.hasLocks, let reply = entry.reply else { return false }
+        if let known = checked[entry.id] { return known }
+        let cited = Set(AskReply.citeOrder(reply.pieces(validIDs: Set(entry.pack.map(\.id)))))
+        let free = Set(freePack.map(\.key))
+        let result = entry.pack.contains { cited.contains($0.id) && !free.contains($0.key) }
+        checked[entry.id] = result
+        return result
+    }
+
+    /// 拿掉一則（買了之後把「在完整版裡」那一題重問）
+    func remove(_ id: UUID) {
+        guard !busy else { return }
+        entries.removeAll { $0.id == id }
+        save()
     }
 
     /// 這一題之前、問成了的那幾輪。跑題的不帶
@@ -106,7 +135,8 @@ final class AskChat: ObservableObject {
         entries[i].pack = pack
         save()
         let question = entries[i].q
-        let history = Self.history(before: id, in: entries)
+        // 鎖住的內容不跟著前情提要送出去；「在完整版裡」那種回答對下一題沒用
+        let history = Self.history(before: id, in: entries.filter { $0.id == id || !($0.onlyLocked || hides($0)) })
         let client = client
         busy = true
         task = Task { [weak self] in
@@ -130,8 +160,8 @@ final class AskChat: ObservableObject {
         if let reply {
             entries[i].kind = reply.kind
             entries[i].a = reply.answer
-            // 只回「這部分在完整版裡」的不算一題
-            if !entries[i].onlyLocked { Paywall.noteAsked() }
+            // 只講到「在完整版裡」的不算一題。AI 有時會說成「古書沒講到」，統一換成同一句
+            if entries[i].onlyLocked { entries[i].showLocked() } else { Paywall.noteAsked() }
         } else {
             entries[i].error = error
         }

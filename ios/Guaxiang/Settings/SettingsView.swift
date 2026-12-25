@@ -218,7 +218,8 @@ struct SettingsView: View {
             }
             Button("先不用", role: .cancel) {}
         } message: {
-            Text("手機裡的報告、照片、簡介、問答紀錄和拿到的印章會全部刪掉，app 回到第一次打開的樣子。已經買的完整版不受影響，問古書用掉的題數也不會重算。")
+            Text("手機裡的報告、照片、簡介、問答紀錄和拿到的印章會全部刪掉，app 回到第一次打開的樣子。"
+                    + (Paywall.enforced ? "已經買的完整版不受影響，問古書用掉的題數也不會重算。" : "已經買的完整版不受影響。"))
         }
         .sheet(isPresented: $showPaywall) { PaywallView() }
         .alert(restored ?? "", isPresented: Binding(get: { restored != nil }, set: { if !$0 { restored = nil } })) {

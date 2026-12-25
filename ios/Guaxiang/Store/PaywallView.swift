@@ -158,7 +158,7 @@ struct PaywallView: View {
 
     private var bar: some View {
         BottomBar {
-            if let line = message ?? (shop.priceFailed ? "App Store 沒有回應，價格還沒讀到。" : nil) {
+            if let line {
                 Text(line)
                     .font(.subheadline)
                     .foregroundStyle(Theme.ink)
@@ -179,6 +179,12 @@ struct PaywallView: View {
             }
         }
         .overlay(alignment: .top) { Rectangle().fill(Theme.separator).frame(height: Theme.hairline) }
+    }
+
+    private var line: String? {
+        if let message { return message }
+        if shop.stalled { return "還沒收到 App Store 的結果。等一下按「恢復購買」，不會重複扣款。" }
+        return shop.priceFailed ? "App Store 沒有回應，價格還沒讀到。" : nil
     }
 
     /// 價格讀到了才能買；正在讀寫「正在讀價格」；讀不到換成重試

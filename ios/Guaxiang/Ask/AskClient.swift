@@ -65,6 +65,7 @@ struct AskClient {
     /// 回來的一律再檢查一次：跑題、健康那幾種不帶模型寫的字，不存在的編號拿掉
     func ask(pack: [Evidence], profile: Profile, question: String, history: [Prompt.Exchange]) async throws -> AskReply {
         let sendable = Prompt.usable(history)
+        let pack = Pack.forAI(pack)
         let reply: AskReply
         if let bridge = ClaudeBridge.current {
             reply = try await viaBridge(bridge, pack: pack, profile: profile, question: question, history: sendable)

@@ -252,7 +252,8 @@ enum LockedText {
 /// 系統的分段鈕一格只能放字或一張圖，所以把「名稱＋小鎖」畫成一張圖。
 /// 用範本圖，顏色交給系統，淺色深色都對
 enum LockedSegment {
-    private static let font = UIFont.systemFont(ofSize: UIFont.systemFontSize(for: .segment), weight: .medium)
+    /// 系統分段鈕的字就是 13，不跟字級放大
+    private static let font = UIFont.systemFont(ofSize: 13, weight: .medium)
     private static let gap: CGFloat = 3
     private static var made: [String: UIImage] = [:]
 

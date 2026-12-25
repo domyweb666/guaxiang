@@ -138,7 +138,7 @@ struct AskView: View {
                         } else {
                             VStack(alignment: .leading, spacing: Theme.section) {
                                 disclaimer
-                                ForEach(chat.entries) { row($0) }
+                                ForEach(chat.entries) { row(chat.shown($0)) }
                                 if Paywall.outOfFree { outOfFree }
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -282,6 +282,7 @@ struct AskView: View {
             // 流年鎖著的時候填了生日也看不到，不叫人去填
             hasAge: profile.currentAge() != nil || report.hasLocks,
             sells: report.hasLocks && entry.onlyLocked,
+            opened: !report.hasLocks && entry.onlyLocked,
             showEvidence: { found, number in
                 typing = false
                 sheet = .evidence(found, number)
@@ -291,7 +292,11 @@ struct AskView: View {
                 sheet = .profile
             },
             retry: { retry(entry.id) },
-            openPaywall: openPaywall
+            openPaywall: openPaywall,
+            again: {
+                chat.remove(entry.id)
+                submit(entry.q)
+            }
         )
         .equatable()
     }
@@ -301,8 +306,9 @@ struct AskView: View {
     /// 剛開始放起手題；回答完換成跟這題用到的依據有關的追問。追問挑不到就照舊放還沒問過的起手題
     private func refreshChips() {
         guard !chat.busy else { return }
-        let asked = chat.entries.map(\.q)
-        if let last = chat.entries.last(where: { $0.reply != nil }), let reply = last.reply {
+        // 買了之後，之前只回「在完整版裡」的那幾題不算問過
+        let asked = chat.entries.filter { report.hasLocks || !$0.onlyLocked }.map(\.q)
+        if let last = chat.entries.last(where: { $0.reply != nil }).map(chat.shown), let reply = last.reply {
             let ids = Set(last.pack.map(\.id))
             let keys = AskReply.citeOrder(reply.pieces(validIDs: ids)).compactMap { id in
                 last.pack.first(where: { $0.id == id })?.key
@@ -509,13 +515,17 @@ private struct ChatRow: View, Equatable {
     let hasAge: Bool
     /// 回答在完整版裡，下面放購買鈕
     let sells: Bool
+    /// 之前說在完整版裡，現在買了：可以再問一次
+    let opened: Bool
     let showEvidence: (Evidence, Int) -> Void
     let fillBirthday: () -> Void
     let retry: () -> Void
     let openPaywall: () -> Void
+    let again: () -> Void
 
     static func == (a: ChatRow, b: ChatRow) -> Bool {
         a.entry == b.entry && a.busy == b.busy && a.hasAge == b.hasAge && a.sells == b.sells
+            && a.opened == b.opened
     }
 
     var body: some View {
@@ -583,6 +593,7 @@ private struct ChatRow: View, Equatable {
                 }
             }
             if sells { PaywallButton(open: openPaywall) }
+            if opened { Button("完整版打開了，再問一次", action: again).buttonStyle(.ghost).disabled(busy) }
             if entry.local == true { Note(AskAbility.localNote) }
             if needsBirthday(reply) {
                 Button("去填生日", action: fillBirthday).buttonStyle(.ghost)

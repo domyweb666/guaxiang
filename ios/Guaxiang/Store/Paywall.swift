@@ -9,11 +9,12 @@ enum Paywall {
     static let includedQuestions = 10
 
     /// 收費開關。false 是全部功能都開著，跟還沒接付款以前一樣。
-    /// App Store Connect 建好內購項目、中繼站架好之後改成 true。
+    /// App Store Connect 建好內購項目、中繼站架好之後改成 true，同時拿掉 project.yml 的 DEVTOOLS
+    /// （不然誰都能在開發工具裡關掉收費；ios/tools/release-check.mjs 會檢查）。
     static let live = false
 
     static var enforced: Bool {
-        #if DEVTOOLS
+        #if DEVTOOLS || DEBUG
             // 開發工具裡的測試開關（啟動參數 -paywall.test YES 也走這裡）
             if UserDefaults.standard.object(forKey: Storage.Keys.paywallTest) != nil {
                 return UserDefaults.standard.bool(forKey: Storage.Keys.paywallTest)
@@ -58,7 +59,8 @@ enum Paywall {
     }
 
     static func noteAsked() {
-        QuestionCount.add()
+        // 收費還沒開之前問的不算，免得一打開就沒題數
+        if enforced { QuestionCount.add() }
         Achievements.count(AchievementCatalog.Counter.questions)
     }
 }

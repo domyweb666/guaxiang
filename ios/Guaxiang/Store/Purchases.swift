@@ -1,5 +1,6 @@
 import Foundation
 import StoreKit
+import UIKit
 import os
 
 /// 按了購買之後的結果
@@ -51,6 +52,14 @@ final class Purchases: ObservableObject {
     private var pricing = false
     private var updates: Task<Void, Never>?
     private var lastUnverified = false
+    /// 第幾次問 Apple。同時問了兩次，舊的那次晚回來就丟掉，不然會把剛買好的蓋回去
+    private var asking = 0
+    /// 第幾次按購買或恢復
+    private var attempt = 0
+    /// 按了之後等這麼多秒（app 在畫面上的時間）還沒結果，就先放開按鈕
+    private static let stall = 25
+    /// 等太久了：按鈕放開，畫面上講一句
+    @Published private(set) var stalled = false
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -77,6 +86,8 @@ final class Purchases: ObservableObject {
 
     /// 重新問一次買了沒
     func refresh() async {
+        asking += 1
+        let mine = asking
         var owned = false
         var unverified = false
         for await result in StoreKit.Transaction.currentEntitlements {
@@ -89,11 +100,44 @@ final class Purchases: ObservableObject {
                 break
             }
         }
+        guard mine == asking else { return }
         lastUnverified = unverified && !owned
+        settle(owned)
+    }
+
+    private func settle(_ owned: Bool) {
         // 先記下來再通知畫面：畫面重畫時會去讀 Paywall.purchased
         defaults.set(owned, forKey: Storage.Keys.fullVersion)
         if full != owned { full = owned }
         if !owned, notice != nil { notice = nil }
+        if owned, busy { busy = false }
+    }
+
+    /// 開始買或恢復。App Store 一直不回的話，不能讓按鈕永遠停在「處理中」。
+    /// 付款視窗開著時 app 不在前景，那段時間不算
+    private func begin() -> Int {
+        attempt += 1
+        let mine = attempt
+        busy = true
+        stalled = false
+        Task { [weak self] in
+            var waited = 0
+            while waited < Self.stall {
+                try? await Task.sleep(for: .seconds(1))
+                guard let self, self.busy, self.attempt == mine else { return }
+                if UIApplication.shared.applicationState == .active { waited += 1 }
+            }
+            guard let self, self.busy, self.attempt == mine else { return }
+            self.busy = false
+            self.stalled = true
+        }
+        return mine
+    }
+
+    private func end(_ mine: Int) {
+        guard attempt == mine else { return }
+        busy = false
+        stalled = false
     }
 
     /// 讀價格。讀不到就照實說，讓人點一下重試
@@ -104,8 +148,7 @@ final class Purchases: ObservableObject {
         Task {
             defer { pricing = false }
             do {
-                let product = try await product()
-                price = product?.displayPrice
+                price = try await self.product()?.displayPrice
             } catch {
                 Self.log.error("price failed: \(String(describing: type(of: error)), privacy: .public)")
             }
@@ -121,16 +164,25 @@ final class Purchases: ObservableObject {
 
     func buy() async -> BuyResult {
         guard !busy else { return .busy }
-        busy = true
-        defer { busy = false }
+        let mine = begin()
+        defer { end(mine) }
+        // 只有跟 Apple 要商品這一步限時。付款視窗出來之後人在按，不能限
+        let product: Product
         do {
-            // 只有跟 Apple 要商品這一步限時。付款視窗出來之後人在按，不能限
-            guard let product = try await product() else { return .fail }
+            guard let found = try await self.product() else { return .fail }
+            product = found
+        } catch {
+            Self.log.error("product failed: \(String(describing: type(of: error)), privacy: .public)")
+            return Self.failure(error)
+        }
+        do {
             switch try await product.purchase() {
             case .success(.verified(let deal)):
+                // 這筆交易本身就是證明，不等「現在有哪些」那份清單更新；還在路上的查詢作廢
+                guard deal.revocationDate == nil else { return .unconfirmed }
+                asking += 1
+                settle(true)
                 await deal.finish()
-                await refresh()
-                guard full else { return .unconfirmed }
                 notice = Self.boughtNotice
                 return .ok
             case .success(.unverified):
@@ -145,14 +197,16 @@ final class Purchases: ObservableObject {
             }
         } catch {
             Self.log.error("buy failed: \(String(describing: type(of: error)), privacy: .public)")
-            return Self.failure(error)
+            // 付款送出去之後才斷線，扣了沒不知道，不能說沒扣
+            let result = Self.failure(error)
+            return result == .offline ? .unconfirmed : result
         }
     }
 
     func restore() async -> RestoreResult {
         guard !busy else { return .busy }
-        busy = true
-        defer { busy = false }
+        let mine = begin()
+        defer { end(mine) }
         do {
             try await AppStore.sync()
         } catch {

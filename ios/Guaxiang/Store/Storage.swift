@@ -119,6 +119,13 @@ struct ChatEntry: Codable, Identifiable, Equatable {
         return AskReply.citeOrder(reply.pieces(validIDs: Set(pack.map(\.id)))) == [id]
     }
 
+    /// 鎖住的內容改成這一句。編號指到依據清單裡「完整版裡的內容」那一條
+    mutating func showLocked() {
+        guard let id = pack.first(where: { $0.key == Pack.lockedKey })?.id else { return }
+        kind = .answer
+        a = LocalAnswer.lockedLine + "［\(id)］"
+    }
+
     /// 送出去了、還沒回來
     var waiting: Bool { reply == nil && error == nil }
 

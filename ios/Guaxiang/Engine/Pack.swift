@@ -17,6 +17,16 @@ enum Pack {
     /// 完整版那一條的 key。只引用這一條的回答不算題數，下面放購買鈕
     static let lockedKey = "locked"
 
+    /// 送給 AI 之前，鎖住的那一條後面補一句怎麼回答。這句只給 AI 看，畫面上點開依據看不到
+    static func forAI(_ pack: [Evidence]) -> [Evidence] {
+        pack.map { e in
+            guard e.key == lockedKey else { return e }
+            return Evidence(
+                id: e.id, title: e.title,
+                text: e.text + "\n問到在完整版裡的這幾項，只能回答「這部分在完整版裡」，不能說相符、不同，也不能說沒看。", key: e.key)
+        }
+    }
+
     /// locked：沒買完整版。運勢、三段、流年、其他古書說法的結果都不放進去，換成一條「在完整版裡」。
     /// 沒放進去的東西送不出去，AI 也就說不出來
     static func build(_ report: Report, profile: Profile?, locked: Bool = false) -> [Evidence] {
@@ -120,11 +130,12 @@ enum Pack {
             let topics = report.fortunes.filter { $0.status != .unjudged }.map(\.palace.topic)
             var parts = topics.isEmpty ? [] : ["運勢（" + topics.joined(separator: "、") + "）"]
             if report.segments != nil { parts.append("臉的三段") }
-            parts += ["流年", "其他古書說法"]
+            parts.append("流年")
+            if !report.others.isEmpty { parts.append("其他古書說法") }
             add(
                 "完整版裡的內容",
-                parts.joined(separator: "、") + "在完整版裡，這裡沒有附上結果。\n"
-                    + "問到這幾項，只能回答「這部分在完整版裡」，不能說相符、不同，也不能說沒看。",
+                parts.joined(separator: "、") + "在完整版裡，這裡沒有附上結果。"
+                    + (report.others.isEmpty ? "其他古書說法這次沒有對上。" : ""),
                 lockedKey)
             return pack
         }
