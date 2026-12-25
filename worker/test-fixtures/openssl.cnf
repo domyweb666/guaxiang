@@ -1,0 +1,32 @@
+# 測試用憑證的設定檔，給 make-fixtures.sh 用。這裡產出來的東西都是假的，跟 Apple 沒有關係。
+[req]
+distinguished_name = dn
+prompt = no
+
+[dn]
+CN = guaxiang test
+
+[v3_root]
+basicConstraints = critical,CA:TRUE
+keyUsage = critical,keyCertSign,cRLSign
+subjectKeyIdentifier = hash
+
+# 下面兩段各帶一個 Apple 的標記（OID），內容是空值。真的 Apple 憑證也是靠這兩個標記認的
+[v3_int]
+basicConstraints = critical,CA:TRUE,pathlen:0
+keyUsage = critical,keyCertSign,cRLSign
+1.2.840.113635.100.6.2.1 = DER:0500
+
+[v3_leaf]
+basicConstraints = critical,CA:FALSE
+keyUsage = critical,digitalSignature
+1.2.840.113635.100.6.11.1 = DER:0500
+
+# 沒帶標記的版本，用來測「沒有 Apple 標記的憑證會被擋」
+[plain_int]
+basicConstraints = critical,CA:TRUE,pathlen:0
+keyUsage = critical,keyCertSign,cRLSign
+
+[plain_leaf]
+basicConstraints = critical,CA:FALSE
+keyUsage = critical,digitalSignature

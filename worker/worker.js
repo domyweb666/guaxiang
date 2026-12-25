@@ -1,6 +1,11 @@
 // 瓜相「問古書」的中繼站（Cloudflare Worker）。
 // 只收文字：依據清單、簡介、問題。不收照片、不收臉部座標。金鑰放在 Cloudflare 的環境變數，不在網頁裡。
+// app 另外會帶 Apple 簽過的購買憑證，用來算還剩幾題（receipt.js 驗憑證、ledger.js 記帳）。
 import { askOnce, checkBody, LIMITS } from "../prompt.js";
+import { openAccount, spendOne, OUT_OF_QUESTIONS } from "./ledger.js";
+
+// 請求最大多少字。購買憑證一張大約 4–6 千字，要放得下 1 張買斷加 20 張題包
+const MAX_BODY = LIMITS.packChars + 8000 + 150000;
 
 const json = (obj, status, origin) => new Response(JSON.stringify(obj), {
   status, headers: { "content-type": "application/json; charset=utf-8", ...cors(origin) } });
@@ -33,11 +38,18 @@ export function taipeiDay(now = Date.now()) {
   return new Date(now + 8 * 3600 * 1000).toISOString().slice(0, 10);
 }
 
-export async function checkLimits(env, key, now = Date.now()) {
+// 只看第一層（每分鐘）。查題數的請求用這個，不吃每天的題數
+export async function checkBurst(env, key) {
   if (env.ASK_BURST) {
     const { success } = await env.ASK_BURST.limit({ key });
     if (!success) return { status: 429, error: "問得太快了，等一分鐘再問。" };
   }
+  return null;
+}
+
+export async function checkLimits(env, key, now = Date.now()) {
+  const fast = await checkBurst(env, key);
+  if (fast) return fast;
   const daily = Number(env.DAILY_LIMIT || 0);
   if (env.ASK_KV && daily > 0) {
     const k = `day:${taipeiDay(now)}:${key}`;
@@ -62,8 +74,31 @@ export default {
     if (!ok) return json({ error: "來源不允許" }, 403, "");
 
     const raw = await req.text();
-    if (raw.length > LIMITS.packChars + 8000) return json({ error: "內容太長" }, 413, origin);
+    if (raw.length > MAX_BODY) return json({ error: "內容太長" }, 413, origin);
     let body; try { body = JSON.parse(raw); } catch { return json({ error: "格式錯誤" }, 400, origin); }
+
+    // 題數帳本只管 app：REQUIRE_ENTITLEMENT 開著、而且是 app 來的，才要購買憑證。網頁照舊
+    const needReceipt = fromApp && env.REQUIRE_ENTITLEMENT === "1";
+    // 驗憑證、查帳。回 { account } 或 { reply }（要直接回給對方的錯誤）
+    const open = async () => {
+      if (!env.ASK_KV) return { reply: json({ error: "中繼站還沒設定好。" }, 503, origin) };
+      try {
+        return { account: await openAccount(env, body.entitlement) };
+      } catch (e) {
+        if (e.code === "no_entitlement" || e.code === "bad_receipt") return { reply: json({ error: e.message, code: e.code }, 402, origin) };
+        throw e;
+      }
+    };
+
+    // 只查題數：不叫 AI、不扣題數、不吃每天的上限，只吃每分鐘的限速
+    if (body && body.balance === true) {
+      const fast = await checkBurst(env, clientKey(req));
+      if (fast) return json({ error: fast.error }, fast.status, origin);
+      if (!needReceipt) return json({ quota: null }, 200, origin);
+      const { account, reply } = await open();
+      return reply || json({ quota: account.quota }, 200, origin);
+    }
+
     const wrong = checkBody(body);
     if (wrong) return json({ error: wrong }, 400, origin);
 
@@ -71,11 +106,23 @@ export default {
     const limited = await checkLimits(env, clientKey(req));
     if (limited) return json({ error: limited.error }, limited.status, origin);
 
+    let account = null;
+    if (needReceipt) {
+      const got = await open();
+      if (got.reply) return got.reply;
+      account = got.account;
+      if (account.quota.left <= 0) return json({ error: OUT_OF_QUESTIONS, code: "out_of_questions", quota: account.quota }, 402, origin);
+    }
+
     // 回 {kind, answer}：已經檢查過的結構，跑題和健康那幾種不帶模型寫的字（prompt.js 的 askOnce）
+    let answer;
     try {
-      return json(await askOnce(body, (system, messages) => callClaude(env, system, messages)), 200, origin);
+      answer = await askOnce(body, (system, messages) => callClaude(env, system, messages));
     } catch (e) {
+      // AI 沒答出來，不扣題數
       return json({ error: e.message }, 502, origin);
     }
+    // 答出來了才扣一題
+    return json(account ? { ...answer, quota: await spendOne(env, account) } : answer, 200, origin);
   }
 };

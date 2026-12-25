@@ -8,6 +8,14 @@ ALLOWED_ORIGINS = "https://domyweb666.github.io"
 ALLOW_LOCALHOST = "1"
 # 讓 iOS app 也能問（app 不帶 origin，改認 x-guaxiang-client 標頭）
 ALLOW_APP = "1"
+# 購買憑證上要寫著這個 app，才算瓜相的購買
+BUNDLE_ID = "org.domyweb.guaxiang"
+# 題數帳本：打開之後，app 要帶購買憑證才能問，題數記在 KV。
+# 要先建好最下面那個 KV（ASK_KV）再把這行的井號拿掉，不然 app 會收到「中繼站還沒設定好」
+# REQUIRE_ENTITLEMENT = "1"
+# 買斷送幾題、一包題包幾題。沒寫就是 10
+# INCLUDED_QUESTIONS = "10"
+# PACK_QUESTIONS = "10"
 # 金鑰不要寫在這裡。用：npx wrangler secret put ANTHROPIC_API_KEY
 
 # 次數限制第一層：同一個 IP 每分鐘最多問幾題。namespace_id 是自己取的數字，不用先到後台建
@@ -19,11 +27,13 @@ namespace_id = "1801"
   limit = 5
   period = 60
 
-# 次數限制第二層：每天幾題。要先建一個 KV 再把下面兩段的井號拿掉：
+# KV：每天的題數（次數限制第二層）和題數帳本都存在這裡，共用同一個。
+# 要先建一個 KV 再把下面這段的井號拿掉：
 #   npx wrangler kv namespace create ASK_KV
 # 把它印出來的 id 貼到 id = 那裡。DAILY_LIMIT 是每個 IP 每天的題數，數字還沒定
 # [[kv_namespaces]]
 # binding = "ASK_KV"
 # id = "貼上 id"
 #
-# 再到上面 [vars] 加一行：DAILY_LIMIT = "20"
+# 要限每天題數：到上面 [vars] 加一行 DAILY_LIMIT = "20"
+# 要開題數帳本：把上面 [vars] 的 REQUIRE_ENTITLEMENT 那行井號拿掉
