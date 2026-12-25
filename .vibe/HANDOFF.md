@@ -21,6 +21,23 @@
 - 問古書頁：沒買的看到「自己打字問在完整版裡」，買了用完的看到「題數用完了」和「再買 10 題」
 - 設定頁沒有放「再買 10 題」，只有題數用完那張卡有
 
+12/25 晚上：中繼站帳本寫了（多米說做）。**先看這段。**
+
+- 2484618 中繼站（`worker/receipt.js` 驗 StoreKit 2 的 JWS、`worker/ledger.js` 帳本、`worker.js` 接上）。`node worker/worker.test.mjs` 38 條過。預設不啟用（`REQUIRE_ENTITLEMENT` 沒開），沒碰 Cloudflare
+- 032e3e2 app 端（帶憑證、`Quota`／`QuotaStore`／`PackAcks`、`Purchases.syncQuota()`、題包等中繼站認帳才 finish、`QuotaTests.swift`）。**寫的人編不了，還沒編過**：看 iOS CI run 51792433682、收費檢查 51792433727。編譯錯就修
+- 對話格式寫在 `worker/README.md` 的「題數帳本」
+- 獨立審查派了（範圍 `git diff babfff9 032e3e2`），結果還沒處理的話重派一次
+- Bitrise 額度 12/25 用完了（觸發回 not enough credits），純編譯暫時只能等 GitHub
+- 53d668f 的 iOS CI（51771511933）整包單元測試是綠的
+
+要問多米的（都還沒問到答案）：
+1. Apple Root CA - G3 的指紋是憑記憶寫的（`receipt.js`），上線前要下載 https://www.apple.com/certificateauthority/AppleRootCA-G3.cer 算 SHA-256 核對。下載前先問。對不上的話真的購買全部會被拒
+2. 網頁版（domyweb666.github.io）走同一個中繼站、沒有購買憑證。現在只有 app 要憑證，網頁照舊免費問。要不要擋
+3. TestFlight 和審查都算沙盒，沙盒購買不用錢，中繼站照樣給題數。要不要限制
+4. 跑題、閒聊、健康那幾種回答也扣一題（中繼站成功回就扣）
+5. 上線要動 Cloudflare：建 KV、貼 id、打開 `REQUIRE_ENTITLEMENT`、放 `ANTHROPIC_API_KEY`、deploy，然後把網址填進 `AskConfig.endpoint`。每一步都先問
+6. Bitrise 額度要不要補
+
 ## 🚧 還沒做完
 
 - 中繼站的帳本：沒動。計畫在 `E:/瓜相/.vibe/收費畫面-1224/收費定案與動工計畫.md` 的「中繼站」。會動到 Cloudflare 帳號，先問多米
