@@ -192,7 +192,7 @@ struct PaywallView: View {
         if shop.busy {
             Button("處理中") {}.buttonStyle(.primary).disabled(true)
         } else if let price = shop.price {
-            Button("購買完整版　\(price)") { buy() }.buttonStyle(.primary)
+            Button(priced("購買完整版", price, typeSize)) { buy() }.buttonStyle(.primary)
         } else if shop.priceFailed {
             Button {
                 message = nil
@@ -277,14 +277,20 @@ struct LockBadge: View {
     }
 }
 
+/// 按鈕上的「名稱　價格」。字放到最大時價格換到下一行，不然名稱會從中間斷開
+private func priced(_ title: String, _ price: String, _ size: DynamicTypeSize) -> String {
+    title + (size.isAccessibilitySize ? "\n" : "　") + price
+}
+
 /// 「看完整版有什麼」：打開購買頁的那顆鈕。價格讀到了就放在右邊。
 /// 購買頁由外面那一頁掛：這顆鈕買完就跟著鎖住的那張卡一起不見，掛在它身上會收不好
 struct PaywallButton: View {
     @ObservedObject private var shop = Purchases.shared
+    @Environment(\.dynamicTypeSize) private var typeSize
     let open: () -> Void
 
     var body: some View {
-        Button(shop.price.map { "看完整版有什麼　\($0)" } ?? "看完整版有什麼", action: open)
+        Button(shop.price.map { priced("看完整版有什麼", $0, typeSize) } ?? "看完整版有什麼", action: open)
             .buttonStyle(.primary)
             .onAppear { shop.loadPrice() }
     }
@@ -294,10 +300,11 @@ struct PaywallButton: View {
 /// 沒買成的原因交給外面那張卡顯示
 struct PackButton: View {
     @ObservedObject private var shop = Purchases.shared
+    @Environment(\.dynamicTypeSize) private var typeSize
     let say: (String?) -> Void
 
     var body: some View {
-        Button(shop.busy ? "處理中" : shop.packPrice.map { "\(title)　\($0)" } ?? title) { buy() }
+        Button(shop.busy ? "處理中" : shop.packPrice.map { priced(title, $0, typeSize) } ?? title) { buy() }
             .buttonStyle(.primary)
             .disabled(shop.busy)
             .onAppear { shop.loadPackPrice() }

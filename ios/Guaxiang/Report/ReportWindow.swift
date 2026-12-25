@@ -12,6 +12,7 @@ enum ReportTab: String, Hashable, CaseIterable {
 struct ReportWindow: View {
     @EnvironmentObject private var model: AppModel
     @ObservedObject private var shop = Purchases.shared
+    @Environment(\.colorScheme) private var scheme
     let report: Report
     @Binding var tab: ReportTab
     /// 「面相」那一頁現在看哪一區，照片跟著亮
@@ -70,6 +71,8 @@ struct ReportWindow: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbarBackground(Theme.canvas, for: .navigationBar)
                 .toolbarBackground(.visible, for: .navigationBar)
+                // 不寫死的話，紅色按鈕捲到標題底下時系統會把標題換成白字，在米白底上看不見
+                .toolbarColorScheme(scheme, for: .navigationBar)
                 .toolbar {
                     // 整頁時照片上的返回鈕被視窗蓋住了，回首頁的鈕放進視窗左上（改版第 3 項）。
                     // 只掛在每一格的第一頁；推入的頁左上是系統的返回，回視窗裡的上一頁

@@ -87,10 +87,10 @@ jobs:
           xcrun simctl boot "$SIM" || true
           xcrun simctl bootstatus "$SIM" -b > /dev/null
           sleep 180 # 剛開機很慢，點一下會被當成按住、查詢會逾時
-          # 只補上一輪沒過的三條
-          for MODE in light large; do
-            if [ $MODE = light ]; then ONLY="-only-testing:UITests/PaywallShots/test3Around -only-testing:UITests/PaywallShots/test4AskOut"
-            else ONLY="-only-testing:UITests/PaywallShots/test2BuyFlow"; fi
+          # 只看這次改的：標題不變白、最大字級的價格換行
+          for MODE in light dark large; do
+            ONLY="-only-testing:UITests/PaywallShots/test7Title"
+            [ $MODE != large ] || ONLY="$ONLY -only-testing:UITests/PaywallShots/test2BuyFlow -only-testing:UITests/PaywallShots/test6Pack"
             echo "=== $MODE"
             OUT="$RUNNER_TEMP/out/$MODE"; mkdir -p "$OUT"
             # 每一種都從全新安裝開始

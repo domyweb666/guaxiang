@@ -133,6 +133,26 @@ final class PaywallShots: XCTestCase {
         shot("2-settings-owned")
     }
 
+    /// 紅色按鈕捲過標題底下時，標題要一直看得到
+    func test7Title() {
+        openReport()
+        let fortune = segment("運勢")
+        scrollTo(fortune)
+        fortune.tap()
+        let see = button("看完整版有什麼")
+        scrollTo(see)
+        let bar = app.navigationBars.firstMatch.frame
+        var n = 0
+        while see.exists, see.frame.maxY > bar.midY, n < 30 {
+            let near = see.frame.minY < bar.maxY + 10
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+                .press(forDuration: 0.02, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: near ? 0.765 : 0.74)),
+                       withVelocity: .slow, thenHoldForDuration: 0.3)
+            n += 1
+            if see.exists, see.frame.minY < bar.maxY { usleep(700_000); shot("7-title-\(n)") }
+        }
+    }
+
     /// 設定頁、其他古書說法、問古書
     func test3Around() {
         openReport()
