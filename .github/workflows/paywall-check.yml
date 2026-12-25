@@ -24,8 +24,8 @@ env:
 
 jobs:
   screens:
-    runs-on: macos-26
-    timeout-minutes: 120
+    runs-on: macos-26-intel # Apple 晶片的機器排不到（capacity），Xcode 一樣是 26.6
+    timeout-minutes: 180
     defaults:
       run:
         working-directory: ios
@@ -82,7 +82,7 @@ jobs:
           grep -E "/ios/(Guaxiang|UITests).*warning:" "$RUNNER_TEMP/build.log" | sed -E 's#^.*/ios/##' | sort -u | head -60 || true
 
       - name: 真的買一次、退款一次（測試商店）
-        timeout-minutes: 12
+        timeout-minutes: 20
         run: |
           mkdir -p "$RUNNER_TEMP/out"
           TEST_RUNNER_GUAXIANG_STOREKIT=1 xcodebuild test-without-building \
