@@ -5,9 +5,12 @@
     /// 雲端截圖檢查用的啟動參數（模擬器沒有原深感相機）。只在 Debug 版，正式版編不進去。
     /// -shotSeal 1：直接到掃描頁，用假的資料收滿 30 張。-shotOpening 1：用同一份假資料直接出一份新報告。
     /// -shotLinger 秒數：蓋印和開卷停住時多停幾秒（Beat.linger）
+    /// -shotShop ok：假的商店，不問 Apple，買了就成功。down：價格一直讀不到。owned：一打開就買過完整版。
+    /// 雲端模擬器上 StoreKit 的測試商店起不來，會連到真的沙盒、跳出 Apple 登入
     enum Shots {
         static var seal: Bool { UserDefaults.standard.bool(forKey: "shotSeal") }
         static var opening: Bool { UserDefaults.standard.bool(forKey: "shotOpening") }
+        static var shop: String? { UserDefaults.standard.string(forKey: "shotShop") }
 
         @MainActor static func run(_ model: AppModel) {
             guard seal || opening else { return }

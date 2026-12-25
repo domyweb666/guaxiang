@@ -1,21 +1,15 @@
-import StoreKitTest
 import UIKit
 import XCTest
 
 /// 暫時的：走一遍「還沒買 → 購買頁 → 買 → 回同一頁」並截圖。看完就刪。
-/// 報告是 App/Shots.swift 的假資料；買是 StoreKit 的測試商店，不連 App Store、不花錢
+/// 報告和商店都是 App/Shots.swift 的假資料，不連 App Store。真的買要在 TestFlight 用沙盒帳號驗
 final class PaywallShots: XCTestCase {
     private let app = XCUIApplication()
-    private var store: SKTestSession!
     private var mode: String { ProcessInfo.processInfo.environment["SHOT_MODE"] ?? "light" }
 
-    override func setUpWithError() throws {
+    override func setUp() {
+        super.setUp()
         continueAfterFailure = false
-        let url = try XCTUnwrap(Bundle(for: PaywallShots.self).url(forResource: "Full", withExtension: "storekit"))
-        store = try SKTestSession(contentsOf: url)
-        store.resetToDefaultState()
-        store.disableDialogs = true
-        store.clearTransactions()
     }
 
     override func tearDown() {
@@ -39,8 +33,8 @@ final class PaywallShots: XCTestCase {
         app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", label)).firstMatch
     }
 
-    private func launch(_ extra: [String] = []) {
-        var args = ["-appearance", mode == "dark" ? "dark" : "light", "-paywall.test", "YES"]
+    private func launch(_ extra: [String] = [], shop: String = "ok") {
+        var args = ["-appearance", mode == "dark" ? "dark" : "light", "-paywall.test", "YES", "-shotShop", shop]
         if mode == "large" {
             args += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         }
@@ -56,11 +50,11 @@ final class PaywallShots: XCTestCase {
         XCTAssertTrue(ready(), what)
     }
 
-    private func openReport() {
-        launch(["-shotOpening", "1"])
+    private func openReport(shop: String = "ok", _ extra: [String] = []) {
+        launch(["-shotOpening", "1"] + extra, shop: shop)
         let tab = app.tabBars.buttons["設定"]
         XCTAssertTrue(tab.waitForExistence(timeout: 60), "報告視窗沒升起來")
-        wait(15, "報告視窗還沒停好") { tab.isHittable }
+        wait(40, "報告視窗還沒停好") { tab.isHittable }
         sleep(5) // 等「拿到新印章」那一條收掉
         // 拉成整頁，內容比較看得到
         let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.43))
@@ -70,7 +64,7 @@ final class PaywallShots: XCTestCase {
 
     private func scrollTo(_ e: XCUIElement) {
         var n = 0
-        while !(e.exists && e.isHittable), n < 12 {
+        while !(e.exists && e.isHittable), n < (mode == "large" ? 40 : 12) {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
                 .press(forDuration: 0.02, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)))
             n += 1
@@ -85,6 +79,7 @@ final class PaywallShots: XCTestCase {
     /// 掃描前就看得到價格
     func test1Consent() {
         launch()
+        XCTAssertTrue(button("開始掃描").waitForExistence(timeout: 40))
         button("開始掃描").tap()
         XCTAssertTrue(app.buttons["繼續"].waitForExistence(timeout: 20))
         app.swipeUp()
@@ -92,8 +87,8 @@ final class PaywallShots: XCTestCase {
         shot("1-consent")
     }
 
-    /// 主線：五官 → 運勢鎖住 → 購買頁 → 買 → 同一頁打開；退款之後鎖回去
-    func test2BuyFlow() throws {
+    /// 主線：五官 → 運勢鎖住 → 購買頁 → 買 → 同一頁打開
+    func test2BuyFlow() {
         openReport()
         shot("2-free-top")
         let fortune = segment("運勢")
@@ -134,14 +129,8 @@ final class PaywallShots: XCTestCase {
         app.tabBars.buttons["設定"].tap()
         let owned = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '已購買'")).firstMatch
         XCTAssertTrue(owned.waitForExistence(timeout: 10))
+        scrollTo(owned)
         shot("2-settings-owned")
-
-        // 退款：回到 app 就鎖回去
-        let deal = try XCTUnwrap(store.allTransactions().first)
-        try store.refundTransaction(identifier: deal.identifier)
-        app.tabBars.buttons["面相"].tap()
-        XCTAssertTrue(text("運勢在完整版裡").waitForExistence(timeout: 30), "退款之後沒有鎖回去")
-        shot("2-refunded")
     }
 
     /// 設定頁、其他古書說法、問古書
@@ -168,41 +157,63 @@ final class PaywallShots: XCTestCase {
 
     /// 沒買完整版：不能自己打字問，現成的題目照樣能點
     func test4AskOut() {
-        launch(["-shotOpening", "1"])
-        let tab = app.tabBars.buttons["問古書"]
-        XCTAssertTrue(tab.waitForExistence(timeout: 60))
-        wait(15, "報告視窗還沒停好") { tab.isHittable }
-        sleep(5)
-        tab.tap()
+        openAsk()
         XCTAssertTrue(text("自己打字問在完整版裡").waitForExistence(timeout: 10))
         sleep(1)
         shot("4-ask-out")
-        if mode != "large" { XCTAssertTrue(button("看完整版有什麼").isHittable, "按鈕要一打開就按得到") }
+        if mode == "large" {
+            XCTAssertTrue(text("自己打字問在完整版裡").isHittable, "最大字級一打開要看得到這張卡")
+            scrollTo(button("看完整版有什麼"))
+            shot("4-ask-out-button")
+        } else {
+            XCTAssertTrue(button("看完整版有什麼").isHittable, "按鈕要一打開就按得到")
+        }
         // 現成的題目照樣能點
-        button("五官，哪幾項").tap()
+        let ready = button("五官，哪幾項")
+        if mode == "large" { scrollTo(ready) }
+        ready.tap()
         XCTAssertTrue(text("直接從你的報告回答").waitForExistence(timeout: 10))
         sleep(1)
         shot("4-ask-local")
     }
 
-    /// App Store 不回：要能重試，不能一直轉
-    func test5NoPrice() async throws {
+    private func openAsk(shop: String = "ok", _ extra: [String] = []) {
+        launch(["-shotOpening", "1"] + extra, shop: shop)
+        let tab = app.tabBars.buttons["問古書"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 60))
+        wait(40, "報告視窗還沒停好") { tab.isHittable }
+        sleep(5)
+        tab.tap()
+    }
+
+    /// 買了完整版、題數用完：再買 10 題，買完就能繼續問
+    func test6Pack() {
+        openAsk(shop: "owned", ["-ask.count", "10"])
+        XCTAssertTrue(text("題數用完了").waitForExistence(timeout: 10))
+        let more = button("再買 10 題")
+        scrollTo(more)
+        wait(10, "題包沒有價格") { more.label.contains("30") }
+        sleep(1)
+        shot("6-out")
+        more.tap()
+        XCTAssertTrue(text("還能問 10 題").waitForExistence(timeout: 15), "買完題數沒有加上去")
+        XCTAssertFalse(text("題數用完了").exists)
+        sleep(1)
+        shot("6-more")
+    }
+
+    /// App Store 讀不到價格：要能重試，不能一直轉
+    func test5NoPrice() throws {
         try XCTSkipUnless(mode == "light", "只在淺色跑一次")
-        guard #available(iOS 17.0, *) else { return }
-        try await store.setSimulatedError(.generic(.networkError(URLError(.notConnectedToInternet))), forAPI: .loadProducts)
-        await MainActor.run {
-            openReport()
-            app.tabBars.buttons["設定"].tap()
-            let row = button("恢復購買")
-            scrollTo(row)
-            button("完整版").tap()
-            XCTAssertTrue(button("點一下重試").waitForExistence(timeout: 25), "讀不到價格沒有重試")
-            shot("5-no-price")
-        }
-        try await store.setSimulatedError(nil, forAPI: .loadProducts)
-        await MainActor.run {
-            button("點一下重試").tap()
-            XCTAssertTrue(button("購買完整版").waitForExistence(timeout: 25), "重試之後還是讀不到")
-        }
+        openReport(shop: "down")
+        app.tabBars.buttons["設定"].tap()
+        scrollTo(button("恢復購買"))
+        button("完整版").tap()
+        let again = button("點一下重試")
+        XCTAssertTrue(again.waitForExistence(timeout: 25), "讀不到價格沒有重試")
+        shot("5-no-price")
+        again.tap()
+        sleep(2)
+        XCTAssertTrue(again.waitForExistence(timeout: 25), "再試一次還是讀不到，要回到可以重試")
     }
 }

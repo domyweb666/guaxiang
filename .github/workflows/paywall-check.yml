@@ -48,11 +48,8 @@ jobs:
               platform: iOS
               sources:
                 - path: UITests
-                - path: GuaxiangTests/Full.storekit
-                  buildPhase: resources
               dependencies:
                 - target: Guaxiang
-                - sdk: StoreKitTest.framework
               settings:
                 base:
                   GENERATE_INFOPLIST_FILE: YES
@@ -81,22 +78,11 @@ jobs:
           echo "--- 我們自己的檔案的警告"
           grep -E "/ios/(Guaxiang|UITests).*warning:" "$RUNNER_TEMP/build.log" | sed -E 's#^.*/ios/##' | sort -u | head -60 || true
 
-      - name: 真的買一次、退款一次（測試商店）
-        timeout-minutes: 20
-        run: |
-          mkdir -p "$RUNNER_TEMP/out"
-          TEST_RUNNER_GUAXIANG_STOREKIT=1 xcodebuild test-without-building \
-            -project Guaxiang.xcodeproj -scheme Shots -destination "${SIMULATOR}" \
-            -derivedDataPath DerivedData -parallel-testing-enabled NO \
-            -only-testing:GuaxiangTests/PurchaseFlowTests -only-testing:GuaxiangTests/PaywallTests \
-            > "$RUNNER_TEMP/out/purchase.log" 2>&1 || BAD=1
-          grep -E "error:|Test Case.*(passed|failed|skipped)|TEST EXECUTE" "$RUNNER_TEMP/out/purchase.log" | sort -u | head -60
-          test -z "$BAD"
-
       - name: 截圖（三種）
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           FAIL=0
+          mkdir -p "$RUNNER_TEMP/out"
           SIM=$(xcrun simctl list devices available -j | python3 -c "import sys,json; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if x['name']=='iPhone 17'][-1])")
           xcrun simctl boot "$SIM" || true
           xcrun simctl bootstatus "$SIM" -b > /dev/null
@@ -132,4 +118,4 @@ jobs:
             || { grep -E "error:|BUILD" "$RUNNER_TEMP/release.log" | sort -u | head -60; exit 1; }
           APP=DerivedRelease/Build/Products/Release-iphoneos/Guaxiang.app
           test -f "$APP/Guaxiang"
-          if grep -aqE "shotSeal|shotOpening|shotLinger" "$APP/Guaxiang"; then echo "檢查用的參數混進正式版了"; exit 1; fi
+          if grep -aqE "shotSeal|shotOpening|shotLinger|shotShop" "$APP/Guaxiang"; then echo "檢查用的參數混進正式版了"; exit 1; fi

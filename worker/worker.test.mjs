@@ -422,13 +422,16 @@ await test("帳本：題包退款會記住，再送退款前的舊憑證不會�
   assert.deepEqual((await read(await balance(env, { full, packs: [old] }))).quota.packs, ["p1"]);
   assert.deepEqual((await read(await balance(env, { full, packs: [refunded] }))).quota, quota(10, 10, 0));
   assert.deepEqual(JSON.parse(env.ASK_KV.m.get("acct:Production:1000")), { used: 0, packs: [], revokedPacks: ["p1"] });
-  assert.deepEqual((await read(await balance(env, { full, packs: [old] }))).quota, quota(10, 10, 0));
+  // 舊憑證的編號放進 rejected，app 才會把那包收掉、不再重送
+  assert.deepEqual((await read(await balance(env, { full, packs: [old] }))).quota, quota(10, 10, 0, [], ["p1"]));
   // 新舊一起送、順序反過來也一樣
-  assert.deepEqual((await read(await balance(env, { full, packs: [old, refunded, old] }))).quota, quota(10, 10, 0));
-  assert.deepEqual((await read(await balance(env, { full: fullOf("2000"), packs: [old] }))).quota, quota(10, 10, 0));
+  assert.deepEqual((await read(await balance(env, { full, packs: [old, refunded, old] }))).quota, quota(10, 10, 0, [], ["p1"]));
+  assert.deepEqual((await read(await balance(env, { full: fullOf("2000"), packs: [old] }))).quota, quota(10, 10, 0, [], ["p1"]));
+  // 只送退款後的憑證不算拒收：app 照退款那條路收掉
+  assert.deepEqual((await read(await balance(env, { full, packs: [refunded] }))).quota, quota(10, 10, 0));
   // 從沒記上帳的題包，先看到退款的憑證也會記住
   await balance(env, { full, packs: [packOf("p7", { revocationDate: 1798000001000 })] });
-  assert.deepEqual((await read(await balance(env, { full, packs: [packOf("p7")] }))).quota, quota(10, 10, 0));
+  assert.deepEqual((await read(await balance(env, { full, packs: [packOf("p7")] }))).quota, quota(10, 10, 0, [], ["p7"]));
   // 沒退款的題包照常
   assert.deepEqual((await read(await balance(env, { full, packs: [packOf("p2")] }))).quota, quota(20, 20, 0, ["p2"]));
 });

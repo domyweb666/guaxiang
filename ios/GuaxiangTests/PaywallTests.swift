@@ -355,6 +355,8 @@ final class PurchaseFlowTests: XCTestCase {
         // 先問一次商品，問不到就略過，不要卡 20 分鐘
         let found = try? await Timeout.run(10) { try await Product.products(for: [Paywall.fullReportProductID]) }
         try XCTSkipIf(found?.isEmpty ?? true, "這台機器的測試商店沒有起來")
+        // 價格不是 Full.storekit 的 150：連到真的沙盒了，按購買會跳 Apple 登入，一直等
+        try XCTSkipUnless(found?.first?.displayPrice.contains("150") ?? false, "讀到的不是測試商店的價格")
         return session
     }
 

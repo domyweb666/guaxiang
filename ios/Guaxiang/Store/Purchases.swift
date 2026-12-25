@@ -94,6 +94,14 @@ final class Purchases: ObservableObject {
     func start() {
         guard !started else { return }
         started = true
+        #if DEBUG
+            if let shop = Shots.shop {
+                PackLedger.set([])
+                packs = 0
+                settle(shop == "owned")
+                return
+            }
+        #endif
         updates = Task { [weak self] in
             for await result in StoreKit.Transaction.updates {
                 if case .verified(let deal) = result { await self?.take(deal) }
@@ -314,6 +322,9 @@ final class Purchases: ObservableObject {
 
     /// 重新問一次買了沒
     func refresh() async {
+        #if DEBUG
+            if Shots.shop != nil { return }
+        #endif
         asking += 1
         let mine = asking
         var owned = false
@@ -385,6 +396,14 @@ final class Purchases: ObservableObject {
         if priceFailed { priceFailed = false }
         Task {
             defer { pricing = false }
+            #if DEBUG
+                if let shop = Shots.shop {
+                    try? await Task.sleep(for: .milliseconds(500))
+                    if shop != "down" { price = "NT$150" }
+                    priceFailed = price == nil
+                    return
+                }
+            #endif
             do {
                 price = try await self.product()?.displayPrice
             } catch {
@@ -400,6 +419,12 @@ final class Purchases: ObservableObject {
         packPricing = true
         Task {
             defer { packPricing = false }
+            #if DEBUG
+                if Shots.shop != nil {
+                    packPrice = "NT$30"
+                    return
+                }
+            #endif
             do {
                 packPrice = try await self.product(Paywall.packProductID)?.displayPrice
             } catch {
@@ -420,6 +445,14 @@ final class Purchases: ObservableObject {
         guard !busy else { return .busy }
         let mine = begin()
         defer { end(mine) }
+        #if DEBUG
+            if Shots.shop != nil {
+                try? await Task.sleep(for: .milliseconds(500))
+                PackLedger.add("shot-\(PackLedger.count + 1)")
+                packs = PackLedger.count
+                return .ok
+            }
+        #endif
         let product: Product
         do {
             guard let found = try await self.product(Paywall.packProductID) else { return .fail }
@@ -454,6 +487,14 @@ final class Purchases: ObservableObject {
         guard !busy else { return .busy }
         let mine = begin()
         defer { end(mine) }
+        #if DEBUG
+            if Shots.shop != nil {
+                try? await Task.sleep(for: .milliseconds(500))
+                settle(true)
+                notice = Self.boughtNotice
+                return .ok
+            }
+        #endif
         // 只有跟 Apple 要商品這一步限時。付款視窗出來之後人在按，不能限
         let product: Product
         do {

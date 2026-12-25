@@ -27,7 +27,7 @@ const count = (v, fallback) => (v == null || v === "" || !Number.isFinite(Number
 
 // 買斷送幾題（INCLUDED_QUESTIONS）、一包題包幾題（PACK_QUESTIONS），預設都是 10。
 // 買斷退款過（acct.fullRevoked）就不算送的那幾題，只算題包。
-// rejected：這次請求送來、但已經記在別的帳號上的題包編號。app 看到會把那包收掉
+// rejected：這次請求送來、但不能用的題包編號（記在別的帳號上，或退款過）。app 看到會把那包收掉
 export function quotaOf(env, acct, rejected = []) {
   const allowance = (acct.fullRevoked ? 0 : count(env.INCLUDED_QUESTIONS, 10)) + count(env.PACK_QUESTIONS, 10) * acct.packs.length;
   return { left: Math.max(0, allowance - acct.used), allowance, used: acct.used, packs: [...acct.packs], rejected: [...rejected] };
@@ -95,7 +95,9 @@ export async function openAccount(env, entitlement, now) {
     const peek = peekTransaction(jws);
     if (!peek) continue;
     if (peek.revoked ? refunded.has(peek.transactionId) && !onBook.has(peek.transactionId)
-      : onBook.has(peek.transactionId) || refunded.has(peek.transactionId)) continue;
+      : onBook.has(peek.transactionId)) continue;
+    // 退款前的舊憑證：這包再也不能用，告訴 app 收掉，不然它每次都會重送
+    if (!peek.revoked && refunded.has(peek.transactionId)) { rejected.add(peek.transactionId); continue; }
 
     let pack;
     try { pack = await verifyTransaction(jws, { ...options, productId: PRODUCT_PACK }); } catch { continue; }
@@ -111,9 +113,9 @@ export async function openAccount(env, entitlement, now) {
       refunded.add(id); drop.add(id);
       continue;
     }
-    if (onBook.has(id) || refunded.has(id)) continue;
+    if (onBook.has(id)) continue;
     // 在別的帳號退款過的也不收
-    if (await kv.get(refundKey)) continue;
+    if (await kv.get(refundKey)) { rejected.add(id); continue; }
     // 已經被別的帳號記走的：不加題數，把編號放進 rejected 告訴 app
     const takenBy = await kv.get(packKey);
     if (takenBy && takenBy !== owner) { rejected.add(id); continue; }

@@ -48,6 +48,7 @@ struct AskView: View {
 
     private static let space = "ask.scroll"
     private static let content = "ask.content"
+    private static let card = "ask.card"
 
     /// 從首頁起手題點進來：先填進輸入框，送不送由使用者按（同意流程照舊）
     private let initialQuestion: String?
@@ -143,7 +144,8 @@ struct AskView: View {
                             VStack(alignment: .leading, spacing: Theme.section) {
                                 disclaimer
                                 ForEach(chat.entries) { row(chat.shown($0)) }
-                                if Paywall.questionsLeft == 0 { noQuestions }
+                                if Paywall.questionsLeft == 0 { noQuestions.id(Self.card) }
+                                if typeSize.isAccessibilitySize { chipColumn }
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.vertical, Theme.group)
@@ -165,7 +167,7 @@ struct AskView: View {
                 .onAppear { toBottom(proxy, animated: false) }
                 // 自己剛送出：一定捲到最新
                 .onChange(of: chat.entries.count) { toBottom(proxy) }
-                .onChange(of: nudge) { toBottom(proxy) }
+                .onChange(of: nudge) { toBottom(proxy, card: true) }
                 // 回答來了：還在看最新的才跟著捲，往上翻舊的不拉回來
                 .onChange(of: chat.busy) { _, busy in
                     guard !busy else { return }
@@ -185,12 +187,21 @@ struct AskView: View {
         }
     }
 
-    private func toBottom(_ proxy: ScrollViewProxy, animated: Bool = true) {
-        guard !chat.entries.isEmpty else { return }
+    /// 捲到最新的一則。最大字級時一則比視窗高、下面還有小籤，捲到底只看得到小籤，
+    /// 所以改成那一則（card：題數用完的那張卡）的開頭對齊上緣
+    private func toBottom(_ proxy: ScrollViewProxy, animated: Bool = true, card: Bool = false) {
+        guard let last = chat.entries.last else { return }
+        let large = typeSize.isAccessibilitySize
         // 等新的一則排好版再捲
         DispatchQueue.main.async {
             withAnimation(animated && !reduceMotion ? Theme.change : nil) {
-                proxy.scrollTo(Self.content, anchor: .bottom)
+                if large, card {
+                    proxy.scrollTo(Self.card, anchor: .top)
+                } else if large {
+                    proxy.scrollTo(last.id, anchor: .top)
+                } else {
+                    proxy.scrollTo(Self.content, anchor: .bottom)
+                }
             }
         }
     }
@@ -209,6 +220,7 @@ struct AskView: View {
                 }
                 .multilineTextAlignment(.center)
             }
+            if typeSize.isAccessibilitySize { chipColumn }
             abilities
             disclaimer
             if !ready { notReady }
@@ -357,12 +369,28 @@ struct AskView: View {
         }
     }
 
+    /// 最大字級時小籤一顆就快兩百點高，跟輸入框一起釘在下面會把半高的視窗佔滿，
+    /// 看不到回答也看不到購買的按鈕。改成直的放在對話裡，跟著捲
+    @ViewBuilder
+    private var chipColumn: some View {
+        if !chips.list.isEmpty {
+            VStack(alignment: .leading, spacing: Theme.item) {
+                ForEach(chips.list, id: \.self) { text in
+                    SuggestionChip(text: text, follow: chips.follow, disabled: chat.busy) { submit(text) }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(chips.follow ? "可以接著問" : "可以這樣問")
+        }
+    }
+
     // MARK: 輸入列
 
     private var inputBar: some View {
         VStack(alignment: .leading, spacing: Theme.item) {
             // 跟輸入框一起，鍵盤拉起來也還在
-            chipRow
+            if !typeSize.isAccessibilitySize { chipRow }
             VStack(alignment: .leading, spacing: Theme.tight) {
                 HStack(alignment: .bottom, spacing: Theme.item) {
                     field
@@ -807,7 +835,7 @@ private struct SuggestionChip: View {
                     .font(.subheadline)
                     .foregroundStyle(disabled ? Theme.secondary : Theme.ink)
                     .multilineTextAlignment(.leading)
-                    // 一般字級一行到底，橫著捲；最大字級改在籤裡換行，不會一顆比螢幕還寬
+                    // 一般字級一行到底，橫著捲；最大字級直著排，在籤裡換行，不會一顆比螢幕還寬
                     .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                     .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
             }
@@ -823,22 +851,7 @@ private struct SuggestionChip: View {
         }
         .buttonStyle(PressStyle())
         .disabled(disabled)
-        .modifier(ChipWidth(limit: typeSize.isAccessibilitySize))
         .accessibilityLabel(follow ? "追問：\(text)" : text)
-    }
-}
-
-/// 最大字級時一顆小籤最寬到捲動區的五分之四，露出下一顆的頭，看得出還能往右捲
-private struct ChipWidth: ViewModifier {
-    let limit: Bool
-
-    @ViewBuilder
-    func body(content: Content) -> some View {
-        if limit {
-            content.containerRelativeFrame(.horizontal, count: 5, span: 4, spacing: Theme.item, alignment: .leading)
-        } else {
-            content
-        }
     }
 }
 
