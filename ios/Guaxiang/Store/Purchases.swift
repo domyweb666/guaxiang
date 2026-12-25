@@ -7,6 +7,16 @@ import os
 enum BuyResult: Equatable {
     case ok, busy, cancel, pending, unconfirmed, unverified, offline, blocked, fail
 
+    /// 買題包沒買成時講的那一句。題包不能用「恢復購買」拿回來，所以不叫人去按
+    var packMessage: String? {
+        switch self {
+        case .pending: return "等家長同意。同意之後，題數會自己加上去。"
+        case .unconfirmed: return "Apple 還沒回覆買好了沒。買成的話，題數等一下會自己加上去，不會重複扣款。"
+        case .unverified: return "這筆購買驗不過，題數還沒加上去。"
+        default: return message
+        }
+    }
+
     /// 購買頁按鈕上面那一句。買好了直接關頁，取消不是錯，都不用講
     var message: String? {
         switch self {
@@ -41,6 +51,10 @@ final class Purchases: ObservableObject {
     @Published private(set) var full: Bool
     @Published private(set) var price: String?
     @Published private(set) var priceFailed = false
+    /// 題包的價格。讀不到就不顯示那顆鈕旁邊的價錢，按下去會再問一次
+    @Published private(set) var packPrice: String?
+    /// 買了幾包題包。畫面靠它知道題數變了
+    @Published private(set) var packs = PackLedger.count
     /// 正在買或正在恢復，那兩顆先不能再點
     @Published private(set) var busy = false
     /// 剛買好、剛恢復：報告上面放一句，離開報告就收掉
@@ -50,6 +64,7 @@ final class Purchases: ObservableObject {
     private let defaults: UserDefaults
     private var started = false
     private var pricing = false
+    private var packPricing = false
     private var updates: Task<Void, Never>?
     private var lastUnverified = false
     /// 第幾次問 Apple。同時問了兩次，舊的那次晚回來就丟掉，不然會把剛買好的蓋回去
@@ -72,16 +87,30 @@ final class Purchases: ObservableObject {
         started = true
         updates = Task { [weak self] in
             for await result in StoreKit.Transaction.updates {
-                if case .verified(let deal) = result { await deal.finish() }
+                if case .verified(let deal) = result { await self?.take(deal) }
                 await self?.refresh()
             }
         }
         Task {
             for await result in StoreKit.Transaction.unfinished {
-                if case .verified(let deal) = result { await deal.finish() }
+                if case .verified(let deal) = result { await take(deal) }
             }
             await refresh()
         }
+    }
+
+    /// 收下一筆驗過的交易。題包要先記到帳上才能跟 Apple 說收到了：
+    /// 說了之後 Apple 就不會再送這筆來，沒記到就等於白買
+    private func take(_ deal: StoreKit.Transaction) async {
+        if deal.productID == Paywall.packProductID {
+            if deal.revocationDate == nil {
+                PackLedger.add(String(deal.id))
+            } else {
+                PackLedger.remove(String(deal.id))
+            }
+            if packs != PackLedger.count { packs = PackLedger.count }
+        }
+        await deal.finish()
     }
 
     /// 重新問一次買了沒
@@ -156,9 +185,58 @@ final class Purchases: ObservableObject {
         }
     }
 
-    private func product() async throws -> Product? {
+    /// 讀題包的價格。買了完整版、問古書開通了才需要
+    func loadPackPrice() {
+        guard Paywall.enforced, full, !packPricing, packPrice == nil else { return }
+        packPricing = true
+        Task {
+            defer { packPricing = false }
+            do {
+                packPrice = try await self.product(Paywall.packProductID)?.displayPrice
+            } catch {
+                Self.log.error("pack price failed: \(String(describing: type(of: error)), privacy: .public)")
+            }
+        }
+    }
+
+    private func product(_ id: String = Paywall.fullReportProductID) async throws -> Product? {
         try await Timeout.run(Self.patience) {
-            try await Product.products(for: [Paywall.fullReportProductID]).first
+            try await Product.products(for: [id]).first
+        }
+    }
+
+    /// 買一包題包。買成了題數馬上加上去
+    func buyPack() async -> BuyResult {
+        guard !busy else { return .busy }
+        let mine = begin()
+        defer { end(mine) }
+        let product: Product
+        do {
+            guard let found = try await self.product(Paywall.packProductID) else { return .fail }
+            product = found
+        } catch {
+            Self.log.error("pack product failed: \(String(describing: type(of: error)), privacy: .public)")
+            return Self.failure(error)
+        }
+        do {
+            switch try await product.purchase() {
+            case .success(.verified(let deal)):
+                guard deal.revocationDate == nil else { return .unconfirmed }
+                await take(deal)
+                return .ok
+            case .success(.unverified):
+                return .unverified
+            case .userCancelled:
+                return .cancel
+            case .pending:
+                return .pending
+            @unknown default:
+                return .fail
+            }
+        } catch {
+            Self.log.error("pack buy failed: \(String(describing: type(of: error)), privacy: .public)")
+            let result = Self.failure(error)
+            return result == .offline ? .unconfirmed : result
         }
     }
 

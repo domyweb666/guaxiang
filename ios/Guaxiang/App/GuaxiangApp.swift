@@ -488,12 +488,12 @@ struct HomeView: View {
                         Image(systemName: "book.closed").foregroundStyle(Theme.accent).accessibilityHidden(true)
                         Text("問古書").font(.headline).foregroundStyle(Theme.ink)
                         Spacer(minLength: 0)
-                        if !typeSize.isAccessibilitySize, let left = Paywall.questionsLeft {
-                            Text("還能問 \(left) 題").font(.footnote).foregroundStyle(Theme.secondary)
+                        if !typeSize.isAccessibilitySize, let note = Paywall.questionsNote {
+                            Text(note).font(.footnote).foregroundStyle(Theme.secondary)
                         }
                     }
-                    if typeSize.isAccessibilitySize, let left = Paywall.questionsLeft {
-                        Text("還能問 \(left) 題").font(.footnote).foregroundStyle(Theme.secondary)
+                    if typeSize.isAccessibilitySize, let note = Paywall.questionsNote {
+                        Text(note).font(.footnote).foregroundStyle(Theme.secondary)
                     }
                     Text("只根據你的報告回答")
                         .font(.footnote)
@@ -818,6 +818,10 @@ struct ConsentView: View {
             CardBlock(divider: false) {
                 costLine("掃臉、看臉形和五官", "免費").font(.body.weight(.semibold))
                 costLine("運勢、三段、流年、其他古書說法", shop.price ?? "要付費")
+                // 問古書開通了才講，沒開通不拿來賣
+                if AskClient.isReady {
+                    Note("買了可以自己打字問古書 \(Paywall.includedQuestions) 題，用完要另外買。")
+                }
                 Note("看完免費的再決定，一次付清。")
             }
         }

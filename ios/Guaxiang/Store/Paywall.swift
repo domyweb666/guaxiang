@@ -1,12 +1,15 @@
 import Foundation
 
-/// 收費的規則：買斷一次付清（多米 2026-11-21）；免費問 5 題是總數，買了再加 10 題（2026-11-26）；
-/// 臉形、五官免費，運勢、三段、流年、其他古書說法在完整版（2026-12-25 照建議走）。題包 1.0 不賣。
+/// 收費的規則（多米 2026-12-25 定案）：買斷一次付清 NT$150，含問古書 10 題；沒買不能問 AI；
+/// 題數用完另外買題包，一包 10 題。臉形、五官免費，運勢、三段、流年、其他古書說法在完整版。
+/// 現成的那幾題直接從報告回答，不連網、不算題數，沒買也能點。
 /// 買賣本身在 Purchases，這裡只回答「鎖不鎖、還剩幾題」。
 enum Paywall {
     static let fullReportProductID = "org.domyweb.guaxiang.full"
-    static let freeQuestions = 5
+    /// 題包：用掉就沒了的那種商品
+    static let packProductID = "org.domyweb.guaxiang.questions10"
     static let includedQuestions = 10
+    static let packQuestions = 10
 
     /// 收費開關。false 是全部功能都開著，跟還沒接付款以前一樣。
     /// App Store Connect 建好內購項目、中繼站架好之後改成 true，同時拿掉 project.yml 的 DEVTOOLS
@@ -33,29 +36,38 @@ enum Paywall {
 
     static var questionsAsked: Int { QuestionCount.value }
 
-    /// 總共能問幾題：免費 5 題，買了完整版再加 10 題
-    static func allowance(purchased: Bool) -> Int {
-        freeQuestions + (purchased ? includedQuestions : 0)
+    /// 總共能問幾題：完整版含 10 題，每買一包題包再加 10 題。沒買的是 0
+    static func allowance(purchased: Bool, packs: Int = 0) -> Int {
+        (purchased ? includedQuestions : 0) + max(0, packs) * packQuestions
     }
 
     /// 還剩幾題，不會小於 0
-    static func left(asked: Int, purchased: Bool) -> Int {
-        max(0, allowance(purchased: purchased) - asked)
+    static func left(asked: Int, purchased: Bool, packs: Int = 0) -> Int {
+        max(0, allowance(purchased: purchased, packs: packs) - asked)
     }
 
     /// 還能問幾題。nil 表示現在不限
     static var questionsLeft: Int? {
-        enforced ? left(asked: questionsAsked, purchased: purchased) : nil
+        enforced ? left(asked: questionsAsked, purchased: purchased, packs: PackLedger.count) : nil
     }
 
-    /// 免費的題數問完了，買完整版還能再問
-    static var outOfFree: Bool { questionsLeft == 0 && !purchased }
+    /// 沒買完整版，不能自己打字問
+    static var needsFull: Bool { questionsLeft == 0 && !purchased }
 
-    /// 題數用完時聊天裡顯示的那句。沒買的指向完整版，不寫價格
+    /// 買了完整版，題數用完了，可以買題包
+    static var needsPack: Bool { questionsLeft == 0 && purchased }
+
+    /// 題數那個小標：「還能問 3 題」。沒買的寫在完整版裡。nil 表示現在不限
+    static var questionsNote: String? {
+        guard let left = questionsLeft else { return nil }
+        return needsFull ? "在完整版裡" : "還能問 \(left) 題"
+    }
+
+    /// 不能問時聊天裡顯示的那句，不寫價格
     static var outOfQuestions: String {
         purchased
-            ? "這份報告附的題數用完了。"
-            : "免費的 \(freeQuestions) 題問完了。買完整版可以再問 \(includedQuestions) 題。"
+            ? "題數用完了。再買 \(packQuestions) 題可以繼續問。"
+            : "自己打字問在完整版裡，買了可以問 \(includedQuestions) 題。"
     }
 
     static func noteAsked() {
@@ -90,6 +102,50 @@ enum QuestionCount {
         cached = n
         UserDefaults.standard.set(n, forKey: Storage.Keys.questionsAsked)
         Keychain.set(String(n), for: Storage.Keys.questionsAsked)
+    }
+}
+
+/// 買了幾包題包。記的是 Apple 那筆交易的編號，同一筆不會算兩次；退款就拿掉。
+/// 跟問過幾題一樣，鑰匙圈和一般設定各存一份，重裝不會不見。
+/// 之後帳本會搬到中繼站（多米 2026-12-25），這裡到時候只當還沒連上時的備份
+enum PackLedger {
+    private static var cached: Set<String>?
+
+    static var ids: Set<String> {
+        if let cached { return cached }
+        let all = merged(
+            keychain: Keychain.get(Storage.Keys.packs),
+            defaults: UserDefaults.standard.string(forKey: Storage.Keys.packs))
+        cached = all
+        return all
+    }
+
+    static var count: Int { ids.count }
+
+    static func merged(keychain: String?, defaults: String?) -> Set<String> {
+        Set(((keychain ?? "") + "," + (defaults ?? "")).split(separator: ",").map(String.init))
+    }
+
+    /// 回傳這筆是不是第一次記
+    @discardableResult
+    static func add(_ id: String) -> Bool {
+        var all = ids
+        guard all.insert(id).inserted else { return false }
+        set(all)
+        return true
+    }
+
+    static func remove(_ id: String) {
+        var all = ids
+        guard all.remove(id) != nil else { return }
+        set(all)
+    }
+
+    static func set(_ all: Set<String>) {
+        cached = all
+        let text = all.sorted().joined(separator: ",")
+        UserDefaults.standard.set(text, forKey: Storage.Keys.packs)
+        Keychain.set(text, for: Storage.Keys.packs)
     }
 }
 
@@ -150,7 +206,7 @@ struct PaywallOffer {
             list.append(
                 Chapter(
                     number: "加", title: "問古書 \(Paywall.includedQuestions) 題",
-                    detail: "免費的 \(Paywall.freeQuestions) 題之外再加"))
+                    detail: "自己打字問 AI。用完可以再買，一次 \(Paywall.packQuestions) 題"))
         }
         chapters = list
 

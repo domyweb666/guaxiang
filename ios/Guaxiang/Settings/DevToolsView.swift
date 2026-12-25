@@ -42,6 +42,7 @@
                         Note("打開之後，運勢、三段、流年、其他古書說法會鎖住，可以走一遍購買。TestFlight 上買不會真的扣錢。")
                         Button("問過的題數歸零（現在 \(asked) 題）") {
                             QuestionCount.set(0)
+                            PackLedger.set([])
                             asked = 0
                         }
                         .buttonStyle(.ghost)

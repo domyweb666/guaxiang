@@ -77,6 +77,8 @@ final class Storage {
     enum Keys {
         static let aiConsent = "ai.consent"
         static let questionsAsked = "ask.count"
+        /// 買過的題包（PackLedger）
+        static let packs = "ask.packs"
         /// 上次問 Apple 的結果：買了完整版沒有
         static let fullVersion = "full.version"
         /// 開發工具裡的收費測試開關

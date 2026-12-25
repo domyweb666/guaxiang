@@ -1,9 +1,10 @@
+import StoreKit
 import StoreKitTest
 import XCTest
 
 @testable import Guaxiang
 
-/// 收費（多米 2026-11-21 買斷、11-26 題數、12-25 購買頁用目錄）：題數、鎖哪幾區、鎖住的內容不從別的地方漏出來
+/// 收費（多米 2026-11-21 買斷、12-25 購買頁用目錄、完整版含 10 題、沒買不能問、題包另外買）：題數、鎖哪幾區、鎖住的內容不從別的地方漏出來
 final class PaywallTests: XCTestCase {
     override func setUp() {
         super.setUp()
@@ -36,22 +37,57 @@ final class PaywallTests: XCTestCase {
 
     // MARK: 題數
 
-    func testFreeUsersGetFiveQuestions() {
-        XCTAssertEqual(Paywall.allowance(purchased: false), 5)
-        XCTAssertEqual(Paywall.left(asked: 0, purchased: false), 5)
-        XCTAssertEqual(Paywall.left(asked: 4, purchased: false), 1)
-        XCTAssertEqual(Paywall.left(asked: 5, purchased: false), 0)
+    func testFreeUsersCannotAsk() {
+        XCTAssertEqual(Paywall.allowance(purchased: false), 0)
+        XCTAssertEqual(Paywall.left(asked: 0, purchased: false), 0)
+        PackLedger.set([])
+        XCTAssertEqual(Paywall.questionsLeft, 0)
+        XCTAssertTrue(Paywall.needsFull)
+        XCTAssertFalse(Paywall.needsPack)
+        XCTAssertEqual(Paywall.questionsNote, "在完整版裡")
     }
 
-    func testPurchaseAddsTenOnTopOfFree() {
-        XCTAssertEqual(Paywall.allowance(purchased: true), 15)
-        // 免費的問完了才買，還有 10 題
-        XCTAssertEqual(Paywall.left(asked: 5, purchased: true), 10)
+    func testFullVersionIncludesTen() {
+        XCTAssertEqual(Paywall.allowance(purchased: true), 10)
+        XCTAssertEqual(Paywall.left(asked: 0, purchased: true), 10)
+        XCTAssertEqual(Paywall.left(asked: 9, purchased: true), 1)
+        XCTAssertEqual(Paywall.left(asked: 10, purchased: true), 0)
+    }
+
+    func testEachPackAddsTen() {
+        XCTAssertEqual(Paywall.allowance(purchased: true, packs: 2), 30)
+        // 10 題用完才買一包，還有 10 題
+        XCTAssertEqual(Paywall.left(asked: 10, purchased: true, packs: 1), 10)
+        XCTAssertEqual(Paywall.left(asked: 20, purchased: true, packs: 1), 0)
+        // 完整版退款了，買過的題包還在
+        XCTAssertEqual(Paywall.left(asked: 3, purchased: false, packs: 1), 7)
     }
 
     func testLeftNeverGoesNegative() {
         XCTAssertEqual(Paywall.left(asked: 99, purchased: false), 0)
-        XCTAssertEqual(Paywall.left(asked: 99, purchased: true), 0)
+        XCTAssertEqual(Paywall.left(asked: 99, purchased: true, packs: 3), 0)
+        XCTAssertEqual(Paywall.allowance(purchased: true, packs: -1), 10)
+    }
+
+    /// 同一筆題包只算一次；鑰匙圈和一般設定哪邊有都算；退款就拿掉
+    func testPackLedger() {
+        XCTAssertEqual(PackLedger.merged(keychain: "11,12", defaults: "12,13"), ["11", "12", "13"])
+        XCTAssertEqual(PackLedger.merged(keychain: nil, defaults: nil), [])
+        XCTAssertEqual(PackLedger.merged(keychain: "", defaults: "7"), ["7"])
+        let before = PackLedger.ids
+        defer { PackLedger.set(before) }
+        PackLedger.set([])
+        XCTAssertTrue(PackLedger.add("901"))
+        XCTAssertFalse(PackLedger.add("901"))
+        XCTAssertEqual(PackLedger.count, 1)
+        lock(true, bought: true)
+        QuestionCount.set(10)
+        defer { QuestionCount.set(0) }
+        XCTAssertEqual(Paywall.questionsLeft, 10)
+        PackLedger.remove("901")
+        XCTAssertEqual(Paywall.questionsLeft, 0)
+        XCTAssertTrue(Paywall.needsPack)
+        XCTAssertEqual(Paywall.questionsNote, "還能問 0 題")
     }
 
     func testOutOfQuestionsHasNoPrice() {
@@ -251,7 +287,14 @@ final class PaywallTests: XCTestCase {
         texts += PaywallOffer(report: r, asks: true).chapters.flatMap { [$0.title, $0.detail ?? "", $0.badge ?? ""] }
         for result in [BuyResult.pending, .unconfirmed, .unverified, .offline, .blocked, .fail] {
             texts.append(try XCTUnwrap(result.message))
+            // 題包不能用恢復購買拿回來，不叫人去按
+            let pack = try XCTUnwrap(result.packMessage)
+            XCTAssertFalse(pack.contains("恢復購買"), pack)
+            texts.append(pack)
         }
+        lock(true, bought: true)
+        texts.append(Paywall.outOfQuestions)
+        lock(true)
         for t in texts {
             for word in ["解鎖", "$", "150", "限時"] { XCTAssertFalse(t.contains(word), t) }
         }
@@ -291,18 +334,22 @@ final class PurchaseFlowTests: XCTestCase {
         super.tearDown()
     }
 
-    private func store() throws -> SKTestSession {
+    private func store() async throws -> SKTestSession {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["GUAXIANG_STOREKIT"] == "1", "要開 GUAXIANG_STOREKIT=1 才跑")
         let url = try XCTUnwrap(Bundle(for: PurchaseFlowTests.self).url(forResource: "Full", withExtension: "storekit"))
         let session = try SKTestSession(contentsOf: url)
         session.resetToDefaultState()
         session.disableDialogs = true
         session.clearTransactions()
+        // GitHub 的模擬器上測試商店常常起不來（SKInternalErrorDomain 3），那時候商品是空的、purchase() 會一直等。
+        // 先問一次商品，問不到就略過，不要卡 20 分鐘
+        let found = try? await Timeout.run(10) { try await Product.products(for: [Paywall.fullReportProductID]) }
+        try XCTSkipIf(found?.isEmpty ?? true, "這台機器的測試商店沒有起來")
         return session
     }
 
     func testBuyThenRefundLocksAgain() async throws {
-        let session = try store()
+        let session = try await store()
         UserDefaults.standard.set(true, forKey: Storage.Keys.paywallTest)
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         let shop = Purchases(defaults: defaults)
@@ -330,5 +377,30 @@ final class PurchaseFlowTests: XCTestCase {
         XCTAssertFalse(shop.full)
         XCTAssertNil(shop.notice)
         XCTAssertFalse(defaults.bool(forKey: Storage.Keys.fullVersion))
+    }
+
+    /// 買一包題包多 10 題，再買一包再多 10 題
+    func testEachPackBoughtAddsTen() async throws {
+        _ = try await store()
+        UserDefaults.standard.set(true, forKey: Storage.Keys.paywallTest)
+        let before = PackLedger.ids
+        defer { PackLedger.set(before) }
+        PackLedger.set([])
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let shop = Purchases(defaults: defaults)
+        let first = await shop.buy()
+        XCTAssertEqual(first, .ok)
+
+        shop.loadPackPrice()
+        for _ in 0..<50 where shop.packPrice == nil { try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertTrue(try XCTUnwrap(shop.packPrice).contains("30"))
+
+        let one = await shop.buyPack()
+        XCTAssertEqual(one, .ok)
+        XCTAssertEqual(shop.packs, 1)
+        let two = await shop.buyPack()
+        XCTAssertEqual(two, .ok)
+        XCTAssertEqual(shop.packs, 2)
+        XCTAssertEqual(PackLedger.count, 2)
     }
 }

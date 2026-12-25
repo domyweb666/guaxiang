@@ -166,15 +166,15 @@ final class PaywallShots: XCTestCase {
         app.buttons["關閉"].tap()
     }
 
-    /// 免費的題數問完
+    /// 沒買完整版：不能自己打字問，現成的題目照樣能點
     func test4AskOut() {
-        launch(["-shotOpening", "1", "-ask.count", "5"])
+        launch(["-shotOpening", "1"])
         let tab = app.tabBars.buttons["問古書"]
         XCTAssertTrue(tab.waitForExistence(timeout: 60))
         wait(15, "報告視窗還沒停好") { tab.isHittable }
         sleep(5)
         tab.tap()
-        XCTAssertTrue(text("免費的 5 題問完了").waitForExistence(timeout: 10))
+        XCTAssertTrue(text("自己打字問在完整版裡").waitForExistence(timeout: 10))
         sleep(1)
         shot("4-ask-out")
         // 現成的題目照樣能點

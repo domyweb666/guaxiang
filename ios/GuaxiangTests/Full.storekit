@@ -6,11 +6,11 @@
   "products" : [
     {
       "displayPrice" : "150.0",
-      "familyShareable" : true,
+      "familyShareable" : false,
       "internalID" : "1000000001",
       "localizations" : [
         {
-          "description" : "運勢、三段、流年、其他古書說法，問古書再加 10 題",
+          "description" : "運勢、三段、流年、其他古書說法，問古書 10 題",
           "displayName" : "瓜相完整版",
           "locale" : "zh_TW"
         }
@@ -18,6 +18,21 @@
       "productID" : "org.domyweb.guaxiang.full",
       "referenceName" : "瓜相完整版",
       "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "30.0",
+      "familyShareable" : false,
+      "internalID" : "1000000002",
+      "localizations" : [
+        {
+          "description" : "問古書再問 10 題",
+          "displayName" : "問古書 10 題",
+          "locale" : "zh_TW"
+        }
+      ],
+      "productID" : "org.domyweb.guaxiang.questions10",
+      "referenceName" : "問古書 10 題",
+      "type" : "Consumable"
     }
   ],
   "settings" : {

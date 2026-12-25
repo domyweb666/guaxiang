@@ -290,6 +290,33 @@ struct PaywallButton: View {
     }
 }
 
+/// 「再買 10 題」：題數用完時那顆鈕。按了直接出 Apple 的付款視窗，價格讀到了就放在右邊。
+/// 沒買成的原因交給外面那張卡顯示
+struct PackButton: View {
+    @ObservedObject private var shop = Purchases.shared
+    let say: (String?) -> Void
+
+    var body: some View {
+        Button(shop.busy ? "處理中" : shop.packPrice.map { "\(title)　\($0)" } ?? title) { buy() }
+            .buttonStyle(.primary)
+            .disabled(shop.busy)
+            .onAppear { shop.loadPackPrice() }
+    }
+
+    private var title: String { "再買 \(Paywall.packQuestions) 題" }
+
+    private func buy() {
+        say(nil)
+        Task {
+            let result = await shop.buyPack()
+            let text = result == .ok ? "買好了，多了 \(Paywall.packQuestions) 題。" : result.packMessage
+            // 買好了這張卡會收掉，只念給旁白聽
+            say(result == .ok ? nil : text)
+            if let text { AccessibilityNotification.Announcement(text).post() }
+        }
+    }
+}
+
 /// 剛買好、剛恢復的那一句，放在報告的分段鈕上面
 struct PurchaseNotice: View {
     @ObservedObject private var shop = Purchases.shared

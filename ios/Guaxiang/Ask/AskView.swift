@@ -15,6 +15,8 @@ struct AskView: View {
     @StateObject private var chat: AskChat
     @ObservedObject private var shop = Purchases.shared
     @State private var showPaywall = false
+    /// 買題包沒買成的原因
+    @State private var packLine: String?
     /// 題數問完還按送出：捲到下面那張卡
     @State private var nudge = 0
     @AppStorage(Storage.Keys.aiConsent) private var consent = false
@@ -139,7 +141,7 @@ struct AskView: View {
                             VStack(alignment: .leading, spacing: Theme.section) {
                                 disclaimer
                                 ForEach(chat.entries) { row(chat.shown($0)) }
-                                if Paywall.outOfFree { outOfFree }
+                                if Paywall.questionsLeft == 0 { noQuestions }
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.vertical, Theme.group)
@@ -200,7 +202,7 @@ struct AskView: View {
                     .foregroundStyle(Theme.secondary)
             }
             .multilineTextAlignment(.center)
-            if Paywall.outOfFree { outOfFree }
+            if Paywall.questionsLeft == 0 { noQuestions }
             abilities
             disclaimer
             if !ready { notReady }
@@ -226,14 +228,24 @@ struct AskView: View {
         }
     }
 
-    /// 免費的題數問完了：講清楚買了有幾題，現成的小籤照樣能點
-    private var outOfFree: some View {
+    /// 不能自己打字問：沒買的帶去看完整版，買了用完的可以再買一包。現成的小籤照樣能點
+    private var noQuestions: some View {
         Card {
             CardBlock(divider: false) {
-                Text("免費的 \(Paywall.freeQuestions) 題問完了").font(.headline)
-                Text("買完整版可以再問 \(Paywall.includedQuestions) 題。下面這幾題直接從報告回答，不算題數，還可以點。")
-                    .fixedSize(horizontal: false, vertical: true)
-                PaywallButton { openPaywall() }.padding(.top, Theme.tight)
+                if Paywall.needsFull {
+                    Text("自己打字問在完整版裡").font(.headline)
+                    Text("買完整版可以問 \(Paywall.includedQuestions) 題。下面這幾題直接從報告回答，不算題數，可以點。")
+                        .fixedSize(horizontal: false, vertical: true)
+                    PaywallButton { openPaywall() }.padding(.top, Theme.tight)
+                } else {
+                    Text("題數用完了").font(.headline)
+                    Text("再買 \(Paywall.packQuestions) 題可以繼續問。下面這幾題直接從報告回答，不算題數，還可以點。")
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let packLine {
+                        Text(packLine).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                    }
+                    PackButton { packLine = $0 }.padding(.top, Theme.tight)
+                }
             }
         }
     }
@@ -365,7 +377,7 @@ struct AskView: View {
                 }
                 if (question as NSString).length >= Prompt.Limits.question { Note("最多 300 字。") }
                 // 最大字級時輸入框裡放不下，改放下面
-                if typeSize.isAccessibilitySize, let left = Paywall.questionsLeft { Note("還能問 \(left) 題") }
+                if typeSize.isAccessibilitySize, let note = Paywall.questionsNote { Note(note) }
             }
             .padding(.horizontal, Theme.screenMargin)
         }
@@ -384,8 +396,8 @@ struct AskView: View {
                     let clipped = Prompt.clip(text, Prompt.Limits.question)
                     if clipped != text { question = clipped }
                 }
-            if let left = Paywall.questionsLeft, question.isEmpty, !typeSize.isAccessibilitySize {
-                Text("還能問 \(left) 題")
+            if let note = Paywall.questionsNote, question.isEmpty, !typeSize.isAccessibilitySize {
+                Text(note)
                     .font(.caption)
                     .foregroundStyle(Theme.secondary)
                     .fixedSize()
@@ -426,7 +438,7 @@ struct AskView: View {
 
     /// 第一次要先同意。還沒開通的直接送，會在原地寫原因，不用先問同意
     private func start(_ next: Pending) {
-        if Paywall.outOfFree {
+        if Paywall.questionsLeft == 0 {
             // 沒題數了：打的字留著，帶去看下面那張卡
             if case .ask(let text) = next { question = text }
             nudge += 1

@@ -1,4 +1,4 @@
-# Handoff: 收費接上 StoreKit，程式寫完，還沒編過
+# Handoff: 收費改成「完整版含 10 題、沒買不能問、題包另外買」，等雲端編
 
 > 產出時間：2026-12-25。分支 `feat-20261225-paywall`（從 `support-consent` e4b755d 開），工作區 `E:/瓜相/guaxiang/.claude/worktrees/paywall`。已推，沒合併，沒打包
 > 畫布：https://claude.ai/artifact/3eSHHK1cieWbLJheDUPhZY 。定案和計畫：`E:/瓜相/.vibe/收費畫面-1224/收費定案與動工計畫.md`
@@ -13,17 +13,28 @@
 
 規則、題數、引擎在 Linux 編過，115 條 0 紅（run 51696945651，Apple 的東西用替身）。iOS 也編過了：iOS CI run 51697129310 綠，160 條 0 紅、1 條略過（真的買一次那支，只在收費檢查裡跑）。畫面還沒看過。
 
+12/25 下午多米改了題數規則，這一輪改的（還沒編過，看最新的 iOS CI）：
+
+- 免費 0 題、完整版含 10 題、題包一包 10 題（`org.domyweb.guaxiang.questions10`，消耗型）
+- `Paywall.swift` 多了 `PackLedger`：題包記在鑰匙圈，記的是 Apple 交易編號。這是暫時的，帳本之後搬中繼站
+- `Purchases.swift` 多了 `buyPack()`、`loadPackPrice()`、`take()`（題包先記帳才跟 Apple 說收到）
+- 問古書頁：沒買的看到「自己打字問在完整版裡」，買了用完的看到「題數用完了」和「再買 10 題」
+- 設定頁沒有放「再買 10 題」，只有題數用完那張卡有
+
 ## 🚧 還沒做完
 
-- 模擬器走查：「收費檢查（暫時）」run 51697129236（4d9fe52），還在排隊
+- 中繼站的帳本：沒動。計畫在 `E:/瓜相/.vibe/收費畫面-1224/收費定案與動工計畫.md` 的「中繼站」。會動到 Cloudflare 帳號，先問多米
+- 模擬器上買不了：run 51706203198 按購買之後跳出「Sign in to Apple Account」，測試商店沒有接上 app（紀錄裡有 SKInternalErrorDomain 3）。test2、test5 因此失敗，單元測試那支真的買一次也卡到 20 分鐘上限。現在問不到商品就略過。購買流程目前只能靠多米在 TestFlight 用沙盒帳號驗
+
+- 模擬器走查：「收費檢查（暫時）」run 51706203198（74d775d，改用 macos-26-intel；前一個 51697129236 沒分到機器，不是程式錯）
 - 真機沒驗
 
 ## 📌 關鍵決策
 
-- 多米定的：買斷（11/21）、免費 5 題是總數、買了再加 10 題（11/26）、購買頁用甲目錄（12/25）
-- 照建議先走，多米沒反對、也沒逐項點頭：NT$150、免費看臉形和五官、流年跟運勢一起鎖、題包 1.0 不賣
+- 多米定的：買斷（11/21）、購買頁用甲目錄（12/25）、NT$150、完整版含 10 題、沒買不能問 AI、題數用完另外買、帳本放中繼站（都是 12/25）
+- 照建議先走，多米沒反對、也沒逐項點頭：免費看臉形和五官、流年跟運勢一起鎖、題包 NT$30 一包 10 題、不做點數
 - `Paywall.live` 刻意是 false。要等內購項目建好、中繼站架好才改 true，同時拿掉 `project.yml` 的 DEVTOOLS（`node ios/tools/release-check.mjs` 會檢查）
-- 自己決定的其他小事在 `.vibe/代決清單.md` 199–208
+- 自己決定的其他小事在 `.vibe/代決清單.md` 199–214
 
 ## 📂 最重要的檔案
 
@@ -36,7 +47,7 @@
 
 ## ⏭️ 下一步從哪繼續
 
-1. 看走查的結果：`gh run view 51697129236`
+1. 看走查的結果：`gh run view 51706203198`
 2. 編譯錯就修，推上去會自動重跑。GitHub 的 macOS 名額 12/25 早上被 Radish-Travel 佔滿，別取消別人的。Codemagic 12 月查得到的已用約 254 分鐘（免費 250），超過會不會扣錢沒查到，先別開
 3. 照下面的工作包做
 
@@ -54,7 +65,7 @@
 
 ## 🙋 要多米做的
 
-- App Store Connect 建內購項目 `org.domyweb.guaxiang.full`（非消耗型）並設價格；確認付費 App 合約有效
+- App Store Connect 建內購項目 `org.domyweb.guaxiang.full`（非消耗型，NT$150，家人共享先不要開）和 `org.domyweb.guaxiang.questions10`（消耗型，NT$30）；確認付費 App 合約有效
 - 決定什麼時候架中繼站。`AskConfig.endpoint` 還是空的，一般人不能自己打題目問；沒架好之前購買頁不列「問古書 10 題」。架的時候一起打開每日上限（`worker/wrangler.toml` 的 DAILY_LIMIT 和 KV 還是註解），這會動到 Cloudflare 帳號，先問
 - 說了才打包 TestFlight。打包後用沙盒帳號買一次、恢復一次。TestFlight 版要先到 設定 → 開發工具 → 打開收費
 
