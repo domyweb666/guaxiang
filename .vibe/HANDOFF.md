@@ -32,7 +32,7 @@
 - 53d668f 的 iOS CI（51771511933）整包單元測試是綠的
 
 要問多米的（都還沒問到答案）：
-1. Apple Root CA - G3 的指紋是憑記憶寫的（`receipt.js`），上線前要下載 https://www.apple.com/certificateauthority/AppleRootCA-G3.cer 算 SHA-256 核對。下載前先問。對不上的話真的購買全部會被拒
+1. （已解決）Apple Root CA - G3 的指紋 12/25 多米同意下載，核對過跟 `receipt.js` 的值一樣
 2. 網頁版（domyweb666.github.io）走同一個中繼站、沒有購買憑證。現在只有 app 要憑證，網頁照舊免費問。要不要擋
 3. TestFlight 和審查都算沙盒，沙盒購買不用錢，中繼站照樣給題數。要不要限制
 4. 跑題、閒聊、健康那幾種回答也扣一題（中繼站成功回就扣）

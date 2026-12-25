@@ -130,7 +130,7 @@ app 在原本的內容外多帶一個 `entitlement`：
 
 ### 上線步驟
 
-1. 核對 Apple 根憑證的指紋。`receipt.js` 最上面那串 `APPLE_ROOT_G3_SHA256` 是憑記憶寫的，要下載 https://www.apple.com/certificateauthority/AppleRootCA-G3.cer 算一次 SHA-256 比對。對不上的話，所有真的購買都會驗不過
+1. Apple 根憑證的指紋 2026-12-25 核對過了：下載 Apple 官網的 AppleRootCA-G3.cer 算 SHA-256，跟 `receipt.js` 最上面的 `APPLE_ROOT_G3_SHA256` 一樣。這張憑證到 2039-04-30，之後 Apple 換根憑證要跟著改
 2. 建 KV：`npx wrangler kv namespace create ASK_KV`
 3. 把印出來的 id 貼到 `wrangler.toml` 最下面，把那段的井號拿掉
 4. 把 `wrangler.toml` 裡 `REQUIRE_ENTITLEMENT = "1"` 那行的井號拿掉

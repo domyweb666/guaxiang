@@ -6,7 +6,7 @@
 // 任何一步不對都丟同一句話的錯誤（code 是 bad_receipt），不告訴對方錯在哪。
 
 // Apple Root CA - G3 整張憑證（DER）的 SHA-256。
-// 這個值是憑記憶寫的，上線前要拿 https://www.apple.com/certificateauthority/AppleRootCA-G3.cer 算一次 SHA-256 核對
+// 2026-12-25 下載 https://www.apple.com/certificateauthority/AppleRootCA-G3.cer 算過 SHA-256，一樣。這張憑證到 2039-04-30
 export const APPLE_ROOT_G3_SHA256 = "63343abfb89a6a03ebb57e9b3f5fa7be7c4f5c756f3017b3a8c488c3653e9179";
 export const APPLE_ROOTS = [APPLE_ROOT_G3_SHA256];
 export const DEFAULT_BUNDLE_ID = "org.domyweb.guaxiang";
