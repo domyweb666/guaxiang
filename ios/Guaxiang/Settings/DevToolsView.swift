@@ -43,6 +43,9 @@
                         Button("問過的題數歸零（現在 \(asked) 題）") {
                             QuestionCount.set(0)
                             PackLedger.set([])
+                            // 中繼站回過的題數也清掉，不然畫面還是照它的
+                            QuotaStore.set(nil)
+                            Purchases.shared.quotaChanged()
                             asked = 0
                         }
                         .buttonStyle(.ghost)

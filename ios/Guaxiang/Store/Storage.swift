@@ -79,6 +79,10 @@ final class Storage {
         static let questionsAsked = "ask.count"
         /// 買過的題包（PackLedger）
         static let packs = "ask.packs"
+        /// 中繼站已經記到帳上的題包（PackAcks）
+        static let packsAcked = "ask.packs.acked"
+        /// 中繼站上次回的題數（QuotaStore）
+        static let quota = "ask.quota"
         /// 上次問 Apple 的結果：買了完整版沒有
         static let fullVersion = "full.version"
         /// 開發工具裡的收費測試開關

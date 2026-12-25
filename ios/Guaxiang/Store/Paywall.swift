@@ -3,6 +3,8 @@ import Foundation
 /// 收費的規則（多米 2026-12-25 定案）：買斷一次付清 NT$150，含問古書 10 題；沒買不能問 AI；
 /// 題數用完另外買題包，一包 10 題。臉形、五官免費，運勢、三段、流年、其他古書說法在完整版。
 /// 現成的那幾題直接從報告回答，不連網、不算題數，沒買也能點。
+/// 題數的帳本在中繼站（用買斷那筆交易當帳號，重裝、換手機恢復購買後題數跟著回來）；
+/// 手機上也記一份，中繼站還沒回、連不上時先用。
 /// 買賣本身在 Purchases，這裡只回答「鎖不鎖、還剩幾題」。
 enum Paywall {
     static let fullReportProductID = "org.domyweb.guaxiang.full"
@@ -46,9 +48,26 @@ enum Paywall {
         max(0, allowance(purchased: purchased, packs: packs) - asked)
     }
 
+    /// 還剩幾題，中繼站回過題數就以它為準；沒回過（quota 是 nil）照手機上記的算。
+    /// - 沒買完整版、手上也沒有題包：一律照手機算，就是 0，舊的題數不能拿來問
+    /// - 剛買的題包（packs 裡有，中繼站還沒認帳）：先各加 10 題頂著，不會買了還是 0 題
+    /// - 認過帳（acked）之後中繼站又拿掉的（退款）：不再加
+    static func left(
+        asked: Int, purchased: Bool, packs: Set<String>, acked: Set<String> = [], quota: Quota?
+    ) -> Int {
+        guard let quota, purchased || !packs.isEmpty else {
+            return left(asked: asked, purchased: purchased, packs: packs.count)
+        }
+        let waiting = packs.subtracting(quota.packs).subtracting(acked).count
+        return max(0, quota.left) + waiting * packQuestions
+    }
+
     /// 還能問幾題。nil 表示現在不限
     static var questionsLeft: Int? {
-        enforced ? left(asked: questionsAsked, purchased: purchased, packs: PackLedger.count) : nil
+        guard enforced else { return nil }
+        return left(
+            asked: questionsAsked, purchased: purchased, packs: PackLedger.ids, acked: PackAcks.ids,
+            quota: QuotaStore.value)
     }
 
     /// 沒買完整版，不能自己打字問
@@ -70,10 +89,104 @@ enum Paywall {
             : "自己打字問在完整版裡，買了可以問 \(includedQuestions) 題。"
     }
 
-    static func noteAsked() {
-        // 收費還沒開之前問的不算，免得一打開就沒題數
-        if enforced { QuestionCount.add() }
+    /// 問成了一題。quota 是中繼站這次回的題數：有就照它記，手機不另外加一；
+    /// 沒有（連電腦、自己貼金鑰、中繼站還沒開始記帳）就手機自己加一
+    static func noteAsked(quota: Quota? = nil) {
+        if let quota {
+            accept(quota)
+        } else if enforced {
+            // 收費還沒開之前問的不算，免得一打開就沒題數
+            QuestionCount.add()
+        }
         Achievements.count(AchievementCatalog.Counter.questions)
+    }
+
+    /// 收下中繼站回的題數。手機上「問過幾題」跟著對齊，哪天連不上、退回手機自己算，兩邊才不會差太多
+    static func accept(_ quota: Quota) {
+        QuotaStore.set(quota)
+        if QuestionCount.value != quota.used { QuestionCount.set(max(0, quota.used)) }
+    }
+
+    /// 中繼站說題數用完了（402 out_of_questions）。照它說的記下來，畫面會出現「再買 10 題」那張卡。
+    /// 手機上多記的題包，中繼站這次看過了還是沒認，先拿掉，不然畫面會以為還有題數、一問又被擋；
+    /// 那筆還沒跟 Apple 說收到，下次打開 app 會再送一次
+    static func ranOut(_ quota: Quota?) {
+        var known =
+            quota
+            ?? QuotaStore.value
+            ?? Quota(left: 0, allowance: questionsAsked, used: questionsAsked, packs: PackLedger.ids.sorted())
+        // 沒附題數的話，至少把剩幾題記成 0
+        if quota == nil { known.left = 0 }
+        accept(known)
+        let kept = PackLedger.ids.intersection(known.packs)
+        if kept != PackLedger.ids { PackLedger.set(kept) }
+    }
+}
+
+/// 中繼站記的題數（worker/ 回的 quota，欄位名跟那邊一樣，不能改）
+struct Quota: Codable, Equatable {
+    /// 還剩幾題
+    var left: Int
+    /// 總共能問幾題
+    var allowance: Int
+    /// 問過幾題
+    var used: Int
+    /// 已經記在帳上的題包（Apple 那筆交易的編號）
+    var packs: [String]
+
+    private struct Envelope: Decodable {
+        let quota: Quota?
+
+        private enum CodingKeys: String, CodingKey {
+            case quota
+        }
+
+        init(from decoder: Decoder) throws {
+            let box = try decoder.container(keyedBy: CodingKeys.self)
+            // 沒有這一格、是 null、長得不對，都當成不知道，不能當成 0
+            quota = try? box.decodeIfPresent(Quota.self, forKey: .quota)
+        }
+    }
+
+    /// 從中繼站的回應裡讀 quota。讀不到就是 nil（不知道）
+    static func read(_ data: Data) -> Quota? {
+        (try? JSONDecoder().decode(Envelope.self, from: data))?.quota
+    }
+}
+
+/// 中繼站上次回的題數。跟問過幾題一樣，記憶體、一般設定、鑰匙圈各一份。
+/// 沒存過就是 nil：還沒問到中繼站，題數照手機上記的算
+enum QuotaStore {
+    private static var loaded = false
+    private static var cached: Quota?
+
+    static var value: Quota? {
+        if loaded { return cached }
+        let found =
+            decode(UserDefaults.standard.string(forKey: Storage.Keys.quota))
+            ?? decode(Keychain.get(Storage.Keys.quota))
+        cached = found
+        loaded = true
+        return found
+    }
+
+    static func decode(_ text: String?) -> Quota? {
+        guard let text else { return nil }
+        return try? JSONDecoder().decode(Quota.self, from: Data(text.utf8))
+    }
+
+    /// nil 是清掉（完整版買了、退了，舊的題數不能再用）
+    static func set(_ quota: Quota?) {
+        cached = quota
+        loaded = true
+        guard let quota, let data = try? JSONEncoder().encode(quota), let text = String(data: data, encoding: .utf8)
+        else {
+            UserDefaults.standard.removeObject(forKey: Storage.Keys.quota)
+            Keychain.delete(Storage.Keys.quota)
+            return
+        }
+        UserDefaults.standard.set(text, forKey: Storage.Keys.quota)
+        Keychain.set(text, for: Storage.Keys.quota)
     }
 }
 
@@ -107,7 +220,7 @@ enum QuestionCount {
 
 /// 買了幾包題包。記的是 Apple 那筆交易的編號，同一筆不會算兩次；退款就拿掉。
 /// 跟問過幾題一樣，鑰匙圈和一般設定各存一份，重裝不會不見。
-/// 之後帳本會搬到中繼站（多米 2026-12-25），這裡到時候只當還沒連上時的備份
+/// 帳本在中繼站（多米 2026-12-25）：這裡是手機上的那一份，剛買完中繼站還沒回、或連不上時先頂著
 enum PackLedger {
     private static var cached: Set<String>?
 
@@ -146,6 +259,39 @@ enum PackLedger {
         let text = all.sorted().joined(separator: ",")
         UserDefaults.standard.set(text, forKey: Storage.Keys.packs)
         Keychain.set(text, for: Storage.Keys.packs)
+    }
+}
+
+/// 中繼站已經記到帳上的題包。認了帳才能跟 Apple 說收到；
+/// 認過之後中繼站又拿掉的（退款），題數不再幫它加。存法跟 PackLedger 一樣
+enum PackAcks {
+    private static var cached: Set<String>?
+
+    static var ids: Set<String> {
+        if let cached { return cached }
+        let all = PackLedger.merged(
+            keychain: Keychain.get(Storage.Keys.packsAcked),
+            defaults: UserDefaults.standard.string(forKey: Storage.Keys.packsAcked))
+        cached = all
+        return all
+    }
+
+    static func add(_ more: Set<String>) {
+        let all = ids.union(more)
+        if all != ids { set(all) }
+    }
+
+    static func remove(_ id: String) {
+        var all = ids
+        guard all.remove(id) != nil else { return }
+        set(all)
+    }
+
+    static func set(_ all: Set<String>) {
+        cached = all
+        let text = all.sorted().joined(separator: ",")
+        UserDefaults.standard.set(text, forKey: Storage.Keys.packsAcked)
+        Keychain.set(text, for: Storage.Keys.packsAcked)
     }
 }
 

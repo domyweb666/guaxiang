@@ -15,15 +15,18 @@ final class AskChat: ObservableObject {
     private let report: Report
     private let storage: Storage
     private let client: AskClient
+    /// 題數變了要跟它講，畫面才會重畫
+    private let shop: Purchases
     private var task: Task<Void, Never>?
     /// 沒買完整版也看得到的依據。舊回答引用了別的，就是鎖住的內容
     private lazy var freePack = Pack.build(report, profile: nil, locked: true)
     private var checked: [UUID: Bool] = [:]
 
-    init(report: Report, storage: Storage = .shared, client: AskClient = AskClient()) {
+    init(report: Report, storage: Storage = .shared, client: AskClient = AskClient(), shop: Purchases? = nil) {
         self.report = report
         self.storage = storage
         self.client = client
+        self.shop = shop ?? Purchases.shared
         if let log = storage.load(ChatLog.self, from: .chat), log.reportWhen == report.measurement.when {
             entries = Self.settled(log.entries)
         }
@@ -141,18 +144,37 @@ final class AskChat: ObservableObject {
         busy = true
         task = Task { [weak self] in
             do {
-                let reply = try await client.ask(pack: pack, profile: profile, question: question, history: history)
+                let got = try await client.answer(pack: pack, profile: profile, question: question, history: history)
                 guard !Task.isCancelled else { throw CancellationError() }
-                self?.finish(id, reply: reply)
+                self?.finish(id, reply: got.reply, quota: got.quota)
             } catch {
                 let cancelled =
                     Task.isCancelled || error is CancellationError || (error as? URLError)?.code == .cancelled
+                if !cancelled, case .refused(_, let code, let quota)? = error as? AskError {
+                    self?.refused(code: code, quota: quota)
+                }
                 self?.finish(id, error: cancelled ? Self.stopped : error.localizedDescription)
             }
         }
     }
 
-    private func finish(_ id: UUID, reply: AskReply? = nil, error: String? = nil) {
+    /// 中繼站不給問。題數用完：照它說的記下來，畫面會出現「再買 10 題」那張卡；
+    /// 沒買、憑證不對：重新問一次 Apple 買了沒。這一則顯示的字是中繼站給的那一句
+    private func refused(code: String?, quota: Quota?) {
+        switch code ?? "" {
+        case AskError.outOfQuestions:
+            Paywall.ranOut(quota)
+            shop.quotaChanged()
+        case AskError.noEntitlement, AskError.badReceipt:
+            let shop = shop
+            Task { await shop.refresh() }
+        default:
+            break
+        }
+    }
+
+    /// quota 是中繼站這次順便回的題數，沒回就是 nil
+    private func finish(_ id: UUID, reply: AskReply? = nil, quota: Quota? = nil, error: String? = nil) {
         // 開新對話時已經清掉的那一則，回來了也不理
         guard let i = index(id) else { return }
         busy = false
@@ -161,7 +183,14 @@ final class AskChat: ObservableObject {
             entries[i].kind = reply.kind
             entries[i].a = reply.answer
             // 只講到「在完整版裡」的不算一題。AI 有時會說成「古書沒講到」，統一換成同一句
-            if entries[i].onlyLocked { entries[i].showLocked() } else { Paywall.noteAsked() }
+            if entries[i].onlyLocked {
+                entries[i].showLocked()
+                // 中繼站有回題數的話照它的記
+                if let quota { Paywall.accept(quota) }
+            } else {
+                Paywall.noteAsked(quota: quota)
+            }
+            if quota != nil { shop.quotaChanged() }
         } else {
             entries[i].error = error
         }

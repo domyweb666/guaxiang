@@ -121,6 +121,8 @@ struct AskView: View {
             .background(Color.clear.sheet(isPresented: $showPaywall) { PaywallView() })
             .onChange(of: shop.full) { refreshChips() }
             .onAppear(perform: reloadProfile)
+            // 打開這一頁時問一次中繼站還剩幾題（換手機、重裝後題數從這裡回來）
+            .task { await shop.syncQuota() }
             .onAppear {
                 if let initialQuestion, question.isEmpty, chat.entries.isEmpty { question = initialQuestion }
             }

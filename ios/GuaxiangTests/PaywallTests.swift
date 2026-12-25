@@ -6,12 +6,22 @@ import XCTest
 
 /// 收費（多米 2026-11-21 買斷、12-25 購買頁用目錄、完整版含 10 題、沒買不能問、題包另外買）：題數、鎖哪幾區、鎖住的內容不從別的地方漏出來
 final class PaywallTests: XCTestCase {
+    private var savedQuota: Quota?
+    private var savedAcks: Set<String> = []
+
     override func setUp() {
         super.setUp()
         lock(true)
+        // 這裡測的是手機上自己算的題數：中繼站回過的題數、認過帳的題包先收起來，跑完放回去
+        savedQuota = QuotaStore.value
+        savedAcks = PackAcks.ids
+        QuotaStore.set(nil)
+        PackAcks.set([])
     }
 
     override func tearDown() {
+        QuotaStore.set(savedQuota)
+        PackAcks.set(savedAcks)
         UserDefaults.standard.removeObject(forKey: Storage.Keys.paywallTest)
         UserDefaults.standard.removeObject(forKey: Storage.Keys.fullVersion)
         super.tearDown()
