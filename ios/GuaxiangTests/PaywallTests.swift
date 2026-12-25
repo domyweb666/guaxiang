@@ -27,7 +27,7 @@ final class PaywallTests: XCTestCase {
         return try Rules.decode(Data(contentsOf: url))
     }
 
-    private func report(_ change: (inout Measurement) -> Void = { _ in }) throws -> Report {
+    private func report(_ change: (inout Guaxiang.Measurement) -> Void = { _ in }) throws -> Report {
         let rules = try loadRules()
         var m = Sample.measurement(rulesVersion: rules.version)
         change(&m)
