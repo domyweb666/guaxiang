@@ -91,15 +91,33 @@ jobs:
             OUT="$RUNNER_TEMP/out/$MODE"; mkdir -p "$OUT"
             # 每一種都從全新安裝開始
             xcrun simctl uninstall "$SIM" org.domyweb.guaxiang || true
+            # 剛開機的模擬器有時連測試都起不來（Timed out waiting for AX loaded），那種重跑一次
+            for TRY in 1 2; do
+            rm -rf "$RUNNER_TEMP/$MODE.xcresult"
+            OK=1
             TEST_RUNNER_SHOT_MODE="$MODE" xcodebuild test-without-building \
               -project Guaxiang.xcodeproj -scheme Shots \
               -destination "id=$SIM" -derivedDataPath DerivedData \
               -parallel-testing-enabled NO -only-testing:UITests \
-              -resultBundlePath "$RUNNER_TEMP/$MODE.xcresult" > "$OUT/test.log" 2>&1 || FAIL=1
+              -resultBundlePath "$RUNNER_TEMP/$MODE.xcresult" > "$OUT/test.log" 2>&1 || OK=0
+            [ $OK = 0 ] && grep -q "failed to initialize for UI testing" "$OUT/test.log" || break
+            done
+            [ $OK = 1 ] || FAIL=1
             grep -E "error:|Test Case.*(passed|failed|skipped)|TEST EXECUTE" "$OUT/test.log" | sort -u | head -40 || true
             xcrun xcresulttool export attachments --path "$RUNNER_TEMP/$MODE.xcresult" --output-path "$OUT/raw" || true
           done
           exit $FAIL
+
+      - name: 單元測試（Apple 晶片的 iOS CI 排不到，在這台先跑）
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          xcrun simctl uninstall booted org.domyweb.guaxiang || true
+          xcodebuild test-without-building -project Guaxiang.xcodeproj -scheme Shots \
+            -destination "${SIMULATOR}" -derivedDataPath DerivedData \
+            -parallel-testing-enabled NO -only-testing:GuaxiangTests \
+            > "$RUNNER_TEMP/out/unit.log" 2>&1 || R=1
+          grep -E "error:|failed|skipped|Executed|Test run with|TEST EXECUTE" "$RUNNER_TEMP/out/unit.log" | sort -u | head -60 || true
+          exit ${R:-0}
 
       - if: always()
         uses: actions/upload-artifact@v4

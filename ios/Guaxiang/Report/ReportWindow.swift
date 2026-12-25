@@ -305,8 +305,11 @@ private struct TocRow<RowLabel: View>: View {
     var chevron = true
     var minHeight = Theme.rowHeight
     @ViewBuilder var label: RowLabel
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        // 字放到最大時小標放到名稱下面，不然名稱會被擠成一字一行
+        let badgeBelow = locked && typeSize.isAccessibilitySize
         HStack(spacing: 0) {
             // 沒有編號的列（運勢底下那幾件）也留這一欄，內容才對得齊
             Text(number ?? "")
@@ -319,8 +322,12 @@ private struct TocRow<RowLabel: View>: View {
                 .frame(width: TocMetrics.numberWidth)
                 .accessibilityHidden(true)
             HStack(spacing: Theme.item) {
-                label.frame(maxWidth: .infinity, alignment: .leading)
-                if locked {
+                VStack(alignment: .leading, spacing: Theme.tight) {
+                    label
+                    if badgeBelow { LockBadge("完整版") }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if locked, !badgeBelow {
                     LockBadge("完整版")
                 }
                 if chevron {

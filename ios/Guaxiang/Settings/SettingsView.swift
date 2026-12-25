@@ -116,18 +116,19 @@ struct SettingsView: View {
             if Paywall.enforced {
                 group(VeggieText.purchase) {
                     if shop.full {
-                        VeggieRow(icon: "book.closed", title: "完整版", value: "已購買")
+                        PurchaseRow(icon: "book.closed", title: "完整版", value: "已購買")
                             .accessibilityElement(children: .combine)
                         if AskClient.isReady, let left = Paywall.questionsLeft {
                             divider
-                            VeggieRow(icon: "bubble.left.and.text.bubble.right", title: "問古書", value: "還能問 \(left) 題")
+                            PurchaseRow(
+                                icon: "bubble.left.and.text.bubble.right", title: "問古書", value: "還能問 \(left) 題")
                                 .accessibilityElement(children: .combine)
                         }
                     } else {
                         Button {
                             showPaywall = true
                         } label: {
-                            VeggieRow(icon: "book.closed", title: "完整版", value: shop.price, accessory: .push)
+                            PurchaseRow(icon: "book.closed", title: "完整版", value: shop.price, push: true)
                         }
                     }
                     divider
@@ -324,4 +325,43 @@ private struct Deferred<Content: View>: View {
     let make: () -> Content
 
     var body: some View { make() }
+}
+
+/// 購買那一區的列。平常就是 VeggieRow；字放到最大時價格改放到名稱下面，不然「NT$150」會斷成兩行
+private struct PurchaseRow: View {
+    let icon: String
+    let title: String
+    let value: String?
+    var push = false
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// 跟 VeggieRow 一樣，圖示欄跟著字級變寬
+    @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 28
+
+    var body: some View {
+        if typeSize.isAccessibilitySize, let value {
+            HStack(spacing: Theme.item) {
+                Image(systemName: icon)
+                    .font(.body)
+                    .foregroundStyle(Theme.accent)
+                    .frame(width: iconWidth)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: Theme.tight / 2) {
+                    Text(title).foregroundStyle(.primary)
+                    Text(value).foregroundStyle(Theme.secondary)
+                }
+                .font(.body)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if push {
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Theme.tertiary)
+                        .accessibilityHidden(true)
+                }
+            }
+            .frame(minHeight: Theme.rowHeight)
+            .contentShape(Rectangle())
+        } else {
+            VeggieRow(icon: icon, title: title, value: value, accessory: push ? .push : .none)
+        }
+    }
 }
