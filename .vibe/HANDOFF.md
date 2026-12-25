@@ -21,7 +21,16 @@
 - 問古書頁：沒買的看到「自己打字問在完整版裡」，買了用完的看到「題數用完了」和「再買 10 題」
 - 設定頁沒有放「再買 10 題」，只有題數用完那張卡有
 
-12/25 晚上：中繼站帳本寫了（多米說做）。**先看這段。**
+12/25 22:15 之後（866d1a0）。**先看這段，跟下面衝突的以這段為準。**
+
+- 題數帳本的 app 端在 Linux 編過、單元測試過（run 51798083735，SwiftUI 的畫面檔不在裡面）。要再用：本機分支 `ci-paywall-linux`（895a7cf），把 `linux/` 和 `linux.yml` 搬到新的暫時分支推上去，一分鐘出結果，看完刪遠端
+- 退款過的題包再送舊憑證會進 `rejected`，app 會收掉、不再重送（中繼站測試 54 條過）
+- 最大字級的問古書：小籤改成直排放在對話裡，下面只留輸入框；問完對齊那一則的開頭。還沒看過畫面
+- 走查改用假商店：Debug 版啟動參數 `-shotShop ok／down／owned`（`App/Shots.swift`、`Purchases.swift` 的 `#if DEBUG`）。正式版檢查會確認沒混進去。真的買一次那一步從流程拿掉了
+- 為什麼測試商店買不了：模擬器上讀到 $4.99、按購買跳 Apple 登入，像是連到 Apple 真的沙盒。真是這樣的話，`org.domyweb.guaxiang.full` 在 App Store Connect 已經建了。只是推論，要多米看一眼後台
+- 在等：iOS CI 51798285188、收費檢查 51798285204（test1–test6 三種外觀）
+
+12/25 晚上（22:15 以前）：中繼站帳本寫了（多米說做）。
 
 - 2484618 中繼站（`worker/receipt.js` 驗 StoreKit 2 的 JWS、`worker/ledger.js` 帳本、`worker.js` 接上）。`node worker/worker.test.mjs` 38 條過。預設不啟用（`REQUIRE_ENTITLEMENT` 沒開），沒碰 Cloudflare
 - 032e3e2 app 端（帶憑證、`Quota`／`QuotaStore`／`PackAcks`、`Purchases.syncQuota()`、題包等中繼站認帳才 finish、`QuotaTests.swift`）。**寫的人編不了，還沒編過**：看 iOS CI run 51792433682、收費檢查 51792433727。編譯錯就修
