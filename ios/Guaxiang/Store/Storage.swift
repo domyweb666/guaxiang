@@ -81,6 +81,8 @@ final class Storage {
         static let packs = "ask.packs"
         /// 中繼站已經記到帳上的題包（PackAcks）
         static let packsAcked = "ask.packs.acked"
+        /// 中繼站拒收的題包，已經記在別的帳號上（PackRejects）
+        static let packsRejected = "ask.packs.rejected"
         /// 中繼站上次回的題數（QuotaStore）
         static let quota = "ask.quota"
         /// 上次問 Apple 的結果：買了完整版沒有

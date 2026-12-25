@@ -2,7 +2,7 @@
 // 只用 Workers 內建的 WebCrypto，不裝套件。做三件事：
 // 1. 憑證鏈：JWS 標頭帶三張憑證（leaf、intermediate、root），一張簽一張，root 要是 Apple 的那一張
 // 2. 簽章：用 leaf 的公鑰驗 JWS
-// 3. 內容：是不是瓜相的、是不是預期的商品、是正式還是沙盒
+// 3. 內容：簽的當時三張憑證都在有效期內、是不是瓜相的、是不是預期的商品、是正式還是沙盒
 // 任何一步不對都丟同一句話的錯誤（code 是 bad_receipt），不告訴對方錯在哪。
 
 // Apple Root CA - G3 整張憑證（DER）的 SHA-256。
@@ -175,15 +175,15 @@ function hasOID(bytes, oid) {
 
 const cleanPrint = s => String(s).toLowerCase().replace(/[^0-9a-f]/g, "");
 
-// 驗憑證鏈，回傳 leaf。x5c 是三個 base64 字串：leaf、intermediate、root
-async function verifyChain(x5c, { trustedRoots, now, requireAppleOIDs }) {
+// 驗憑證鏈，回傳三張憑證 [leaf, intermediate, root]。x5c 是三個 base64 字串，順序一樣。
+// 有效期不在這裡看，等簽章驗過、知道憑證是哪一天簽的再看（下面的 verify）
+async function verifyChain(x5c, { trustedRoots, requireAppleOIDs }) {
   if (!Array.isArray(x5c) || x5c.length !== 3) fail("x5c 要剛好三張");
   const [leaf, mid, root] = x5c.map(s => parseCert(fromBase64(s)));
 
   const print = hex(new Uint8Array(await crypto.subtle.digest("SHA-256", root.der)));
   if (!trustedRoots.map(cleanPrint).includes(print)) fail("root 不在信任清單");
 
-  for (const c of [leaf, mid, root]) if (now < c.notBefore || now > c.notAfter) fail("憑證不在有效期內");
   if (!await signedBy(mid, root)) fail("intermediate 不是 root 簽的");
   if (!await signedBy(leaf, mid)) fail("leaf 不是 intermediate 簽的");
 
@@ -191,8 +191,11 @@ async function verifyChain(x5c, { trustedRoots, now, requireAppleOIDs }) {
     if (!hasOID(leaf.tbs, OID_APPLE_LEAF)) fail("leaf 沒有 Apple 的標記");
     if (!hasOID(mid.tbs, OID_APPLE_INTERMEDIATE)) fail("intermediate 沒有 Apple 的標記");
   }
-  return leaf;
+  return [leaf, mid, root];
 }
+
+// signedDate 最多可以比現在晚多久（兩邊時鐘有點誤差）
+const SIGNED_DATE_SLACK = 24 * 3600 * 1000;
 
 const idText = v => (typeof v === "string" && v) || (typeof v === "number" && Number.isFinite(v)) ? String(v) : fail("交易編號");
 
@@ -203,7 +206,8 @@ async function verify(jws, { bundleId = DEFAULT_BUNDLE_ID, productId, trustedRoo
   const header = jsonPart(parts[0]);
   if (!header || header.alg !== "ES256") fail("alg 不是 ES256");
 
-  const leaf = await verifyChain(header.x5c, { trustedRoots, now, requireAppleOIDs });
+  const chain = await verifyChain(header.x5c, { trustedRoots, requireAppleOIDs });
+  const leaf = chain[0];
   if (leaf.curve.name !== "P-256") fail("leaf 不是 P-256");
   const sig = fromBase64url(parts[2]);
   if (sig.length !== 64) fail("簽章長度");
@@ -212,6 +216,12 @@ async function verify(jws, { bundleId = DEFAULT_BUNDLE_ID, productId, trustedRoo
 
   const p = jsonPart(parts[1]);
   if (!p || typeof p !== "object") fail("內容");
+  // 憑證有效期照「簽這張購買憑證的那一刻」（signedDate，毫秒）來看，不照現在。
+  // 買斷是一輩子的，手機上那張可能是一兩年前簽的，到今天 leaf 憑證早就過期了，但簽的當時是有效的
+  const signedAt = p.signedDate;
+  if (typeof signedAt !== "number" || !Number.isFinite(signedAt) || signedAt <= 0) fail("signedDate 不是合理的數字");
+  if (signedAt > now + SIGNED_DATE_SLACK) fail("signedDate 在未來");
+  for (const c of chain) if (signedAt < c.notBefore || signedAt > c.notAfter) fail("簽的時候憑證不在有效期內");
   if (p.bundleId !== bundleId) fail("bundleId 不對");
   const wanted = Array.isArray(productId) ? productId : [productId];
   if (typeof p.productId !== "string" || !wanted.includes(p.productId)) fail("productId 不對");
@@ -228,7 +238,8 @@ async function verify(jws, { bundleId = DEFAULT_BUNDLE_ID, productId, trustedRoo
 
 // 驗一張購買憑證。過了回 { transactionId, originalTransactionId, productId, environment, revoked }，
 // 不過就丟 code 是 bad_receipt 的錯誤。
-// options：bundleId、productId（一個字串或一串）、trustedRoots（root 指紋清單）、now（毫秒）、requireAppleOIDs
+// options：bundleId、productId（一個字串或一串）、trustedRoots（root 指紋清單）、requireAppleOIDs、
+// now（毫秒，只用來擋 signedDate 寫在未來的憑證）
 export async function verifyTransaction(jws, options = {}) {
   try {
     return await verify(jws, options);

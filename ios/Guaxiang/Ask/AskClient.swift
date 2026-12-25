@@ -51,7 +51,7 @@ struct AskClient {
             let text: String
         }
 
-        /// 購買憑證。full 是完整版那一筆，沒買就不帶；packs 是中繼站還沒認帳的題包
+        /// 購買憑證。full 是完整版那一筆，沒買就不帶；packs 是中繼站帳上還沒有的題包
         struct Entitlement: Encodable {
             let full: String?
             let packs: [String]
@@ -195,7 +195,7 @@ struct AskClient {
         throw Self.relayFailure(result.status, result.data)
     }
 
-    /// 只問中繼站題數，不問問題。回 nil 是中繼站還沒開始記帳，不知道
+    /// 只問中繼站題數，不問問題。回 nil 是中繼站沒在記帳（Purchases 會清掉存著的題數，退回手機自己算）
     func balance(_ url: URL, entitlement: (full: String?, packs: [String])) async throws -> Quota? {
         let result = try await post(
             url, timeout: AskConfig.balanceTimeout,

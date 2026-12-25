@@ -71,6 +71,7 @@ final class QuotaTests: XCTestCase {
     private var savedQuota: Quota?
     private var savedPacks: Set<String> = []
     private var savedAcks: Set<String> = []
+    private var savedRejects: Set<String> = []
     private var savedAsked = 0
 
     /// 每一條都從「買了完整版、沒問過、沒有題包、中繼站還沒回過」開始；跑完把手機上原本記的放回去
@@ -80,9 +81,11 @@ final class QuotaTests: XCTestCase {
         savedPacks = PackLedger.ids
         savedAcks = PackAcks.ids
         savedAsked = QuestionCount.value
+        savedRejects = PackRejects.ids
         QuotaStore.set(nil)
         PackLedger.set([])
         PackAcks.set([])
+        PackRejects.set([])
         QuestionCount.set(0)
         lock(true, bought: true)
         RelayStub.reset()
@@ -92,6 +95,7 @@ final class QuotaTests: XCTestCase {
         QuotaStore.set(savedQuota)
         PackLedger.set(savedPacks)
         PackAcks.set(savedAcks)
+        PackRejects.set(savedRejects)
         QuestionCount.set(savedAsked)
         UserDefaults.standard.removeObject(forKey: Storage.Keys.paywallTest)
         UserDefaults.standard.removeObject(forKey: Storage.Keys.fullVersion)
@@ -144,6 +148,35 @@ final class QuotaTests: XCTestCase {
         QuotaStore.set(nil)
         XCTAssertNil(QuotaStore.value)
         XCTAssertNil(UserDefaults.standard.string(forKey: Storage.Keys.quota))
+    }
+
+    /// 中繼站多回的 rejected：可有可無，舊存檔沒有這一格也讀得到
+    func testQuotaDecodesRejected() throws {
+        let with = Data(#"{"quota":{"left":7,"allowance":10,"used":3,"packs":["1"],"rejected":["8","9"]}}"#.utf8)
+        let got = try XCTUnwrap(Quota.read(with))
+        XCTAssertEqual(got.rejected, ["8", "9"])
+        XCTAssertEqual(got, Quota(left: 7, allowance: 10, used: 3, packs: ["1"], rejected: ["8", "9"]))
+        // 有沒有拒收算不一樣的題數
+        XCTAssertNotEqual(got, Quota(left: 7, allowance: 10, used: 3, packs: ["1"]))
+
+        // 沒有這一格、是 null、長得不對：都當空的，其他幾格照讀
+        let plain = Quota(left: 7, allowance: 10, used: 3, packs: ["1"])
+        XCTAssertEqual(plain.rejected, [])
+        for text in [
+            #"{"quota":{"left":7,"allowance":10,"used":3,"packs":["1"]}}"#,
+            #"{"quota":{"left":7,"allowance":10,"used":3,"packs":["1"],"rejected":null}}"#,
+            #"{"quota":{"left":7,"allowance":10,"used":3,"packs":["1"],"rejected":"壞掉"}}"#
+        ] {
+            XCTAssertEqual(Quota.read(Data(text.utf8)), plain, text)
+        }
+
+        // 舊版存的那一份（沒有 rejected）照樣讀得到
+        XCTAssertEqual(QuotaStore.decode(#"{"left":4,"allowance":20,"used":16,"packs":["31","32"]}"#),
+            Quota(left: 4, allowance: 20, used: 16, packs: ["31", "32"]))
+        // 存出去再讀回來一樣
+        let full = Quota(left: 1, allowance: 20, used: 19, packs: ["31"], rejected: ["40"])
+        let text = try XCTUnwrap(String(data: try JSONEncoder().encode(full), encoding: .utf8))
+        XCTAssertEqual(QuotaStore.decode(text), full)
     }
 
     // MARK: 還剩幾題
@@ -227,6 +260,145 @@ final class QuotaTests: XCTestCase {
         Paywall.ranOut(nil)
         XCTAssertEqual(Paywall.questionsLeft, 0)
         XCTAssertTrue(Paywall.needsPack)
+    }
+
+    // MARK: 拒收的題包
+
+    /// 已經記在別的帳號上的題包不算題數，過渡期的「先加 10 題」也不算
+    func testRejectedPackDoesNotCount() {
+        let before = Quota(left: 4, allowance: 10, used: 6, packs: [])
+        XCTAssertEqual(Paywall.left(asked: 6, purchased: true, packs: ["1"], rejected: ["1"], quota: before), 4)
+        XCTAssertEqual(Paywall.left(asked: 6, purchased: true, packs: ["1", "2"], rejected: ["1"], quota: before), 14)
+        // 中繼站還沒回過、照手機算的時候也不算
+        XCTAssertEqual(Paywall.left(asked: 3, purchased: true, packs: ["1", "2"], rejected: ["1"], quota: nil), 17)
+        // 沒買完整版、手上只有拒收的那一包：0 題
+        XCTAssertEqual(Paywall.left(asked: 0, purchased: false, packs: ["1"], rejected: ["1"], quota: before), 0)
+        XCTAssertEqual(Paywall.left(asked: 0, purchased: false, packs: ["1"], rejected: ["1"], quota: nil), 0)
+    }
+
+    /// 收到題數時：拒收的從手機的帳拿掉、記進拒收清單；存下來的那份不留 rejected
+    func testAcceptDropsRejectedPacks() {
+        PackLedger.set(["1", "2"])
+        XCTAssertEqual(Paywall.questionsLeft, 30)
+        Paywall.accept(Quota(left: 10, allowance: 10, used: 0, packs: [], rejected: ["2"]))
+        XCTAssertEqual(PackLedger.ids, ["1"])
+        XCTAssertEqual(PackRejects.ids, ["2"])
+        XCTAssertEqual(UserDefaults.standard.string(forKey: Storage.Keys.packsRejected), "2")
+        XCTAssertEqual(QuotaStore.value, Quota(left: 10, allowance: 10, used: 0, packs: []))
+        // "1" 中繼站還沒認帳，先加 10 題頂著；"2" 不算
+        XCTAssertEqual(Paywall.questionsLeft, 20)
+
+        // 拒收的又被記回手機的帳（不該發生），題數也不算它
+        PackLedger.add("2")
+        XCTAssertEqual(Paywall.questionsLeft, 20)
+
+        // 之後的回應沒有 rejected：拒收清單還在
+        Paywall.accept(Quota(left: 20, allowance: 20, used: 0, packs: ["1"]))
+        XCTAssertEqual(PackRejects.ids, ["2"])
+        XCTAssertEqual(Paywall.questionsLeft, 20)
+
+        // 帳上有的不算拒收
+        Paywall.accept(Quota(left: 20, allowance: 20, used: 0, packs: ["1"], rejected: ["1", "3"]))
+        XCTAssertEqual(PackRejects.ids, ["2", "3"])
+        XCTAssertTrue(PackLedger.ids.contains("1"))
+    }
+
+    /// 題數用完那條路附的題數裡有拒收的，一樣要記
+    func testRanOutKeepsRejects() {
+        PackLedger.set(["5"])
+        Paywall.ranOut(Quota(left: 0, allowance: 10, used: 10, packs: [], rejected: ["5"]))
+        XCTAssertEqual(PackRejects.ids, ["5"])
+        XCTAssertTrue(PackLedger.ids.isEmpty)
+        XCTAssertEqual(Paywall.questionsLeft, 0)
+        XCTAssertTrue(Paywall.needsPack)
+    }
+
+    // MARK: 中繼站沒回題數
+
+    /// 存著上次的題數、這次問成了但中繼站沒回題數：存的那份少一題，畫面的題數才會動
+    func testNoteAskedWithoutQuotaCountsDown() {
+        // noteAsked 會順便記成就（問過幾題），跑完把成就的存檔放回去。鍵名跟 Achievements 裡的一樣
+        let keys = ["achievements.unlocked", "achievements.fresh", "achievements.log"]
+        let saved = keys.map { UserDefaults.standard.object(forKey: $0) }
+        defer {
+            for (key, value) in zip(keys, saved) {
+                if let value {
+                    UserDefaults.standard.set(value, forKey: key)
+                } else {
+                    UserDefaults.standard.removeObject(forKey: key)
+                }
+            }
+        }
+
+        Paywall.accept(Quota(left: 2, allowance: 10, used: 8, packs: []))
+        XCTAssertEqual(Paywall.questionsLeft, 2)
+
+        Paywall.noteAsked(quota: nil)
+        XCTAssertEqual(QuotaStore.value, Quota(left: 1, allowance: 10, used: 9, packs: []))
+        XCTAssertEqual(Paywall.questionsLeft, 1)
+        XCTAssertEqual(QuestionCount.value, 9)
+        // 有存到，不是只改記憶體
+        XCTAssertEqual(
+            QuotaStore.decode(UserDefaults.standard.string(forKey: Storage.Keys.quota)),
+            Quota(left: 1, allowance: 10, used: 9, packs: []))
+
+        Paywall.noteAsked(quota: nil)
+        XCTAssertEqual(Paywall.questionsLeft, 0)
+        // 不會變負的
+        Paywall.noteAsked(quota: nil)
+        XCTAssertEqual(QuotaStore.value, Quota(left: 0, allowance: 10, used: 11, packs: []))
+        XCTAssertEqual(Paywall.questionsLeft, 0)
+
+        // 中繼站有回的話照它的，不另外減
+        Paywall.noteAsked(quota: Quota(left: 5, allowance: 20, used: 15, packs: ["1"]))
+        XCTAssertEqual(QuotaStore.value, Quota(left: 5, allowance: 20, used: 15, packs: ["1"]))
+
+        // 沒存過題數：照舊只有手機自己加一，不會憑空存一份
+        QuotaStore.set(nil)
+        QuestionCount.set(3)
+        Paywall.noteAsked(quota: nil)
+        XCTAssertNil(QuotaStore.value)
+        XCTAssertEqual(QuestionCount.value, 4)
+        XCTAssertEqual(Paywall.questionsLeft, 6)
+    }
+
+    // MARK: 要送哪些題包
+
+    func testPacksDueFollowsRelayBooks() {
+        // 還沒存過題數：手上的全部送
+        XCTAssertEqual(Paywall.packsDue(held: ["1", "2", "3"], booked: nil), ["1", "2", "3"])
+        // 中繼站帳上有的不送
+        XCTAssertEqual(Paywall.packsDue(held: ["1", "2", "3"], booked: ["2"]), ["1", "3"])
+        XCTAssertEqual(Paywall.packsDue(held: ["1", "2"], booked: ["1", "2"]), [])
+        // 手機上記過「認過帳」、中繼站的帳卻沒有（帳掉了）：照樣送，讓它補回去
+        XCTAssertEqual(Paywall.packsDue(held: ["1", "2"], acked: ["1", "2"], booked: ["2"]), ["1"])
+        XCTAssertEqual(Paywall.packsDue(held: ["1", "2"], acked: ["1", "2"], booked: []), ["1", "2"])
+        // 拒收過的不送
+        XCTAssertEqual(Paywall.packsDue(held: ["1", "2"], rejected: ["2"], booked: nil), ["1"])
+        XCTAssertEqual(Paywall.packsDue(held: ["2"], revoked: ["2"], open: ["2"], rejected: ["2"], booked: ["2"]), [])
+        // 同一筆只送一次
+        XCTAssertEqual(Paywall.packsDue(held: ["1", "1", "2"], booked: nil), ["1", "2"])
+    }
+
+    /// 退款的照原本的規則：還沒說收到的、認過帳的、帳上還有的才送
+    func testPacksDueRevoked() {
+        XCTAssertEqual(Paywall.packsDue(held: ["1"], revoked: ["1"], booked: nil), [])
+        XCTAssertEqual(Paywall.packsDue(held: ["1"], revoked: ["1"], booked: []), [])
+        XCTAssertEqual(Paywall.packsDue(held: ["1"], revoked: ["1"], open: ["1"], booked: []), ["1"])
+        XCTAssertEqual(Paywall.packsDue(held: ["1"], revoked: ["1"], acked: ["1"], booked: []), ["1"])
+        XCTAssertEqual(Paywall.packsDue(held: ["1"], revoked: ["1"], booked: ["1"]), ["1"])
+        // 沒退款的和退款的混在一起，順序照手上的
+        XCTAssertEqual(
+            Paywall.packsDue(held: ["1", "2", "3", "4"], revoked: ["2", "4"], open: ["4"], booked: ["3"]), ["1", "4"])
+    }
+
+    func testPacksDueStopsAtLimit() {
+        let many = (1...30).map { String($0) }
+        let due = Paywall.packsDue(held: many, booked: nil)
+        XCTAssertEqual(due.count, Paywall.packSendLimit)
+        XCTAssertEqual(due, Array(many.prefix(20)))
+        // 帳上有的不佔名額
+        XCTAssertEqual(Paywall.packsDue(held: many, booked: Array(many.prefix(15))), Array(many.suffix(15)))
     }
 
     // MARK: 送出去的東西

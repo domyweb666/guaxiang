@@ -18,7 +18,8 @@ BUNDLE_ID = "org.domyweb.guaxiang"
 # PACK_QUESTIONS = "10"
 # 金鑰不要寫在這裡。用：npx wrangler secret put ANTHROPIC_API_KEY
 
-# 次數限制第一層：同一個 IP 每分鐘最多問幾題。namespace_id 是自己取的數字，不用先到後台建
+# 次數限制第一層：每分鐘最多問幾題。帶購買憑證的照帳號算，其他照 IP 算（README「次數限制」）。
+# namespace_id 是自己取的數字，不用先到後台建
 [[ratelimits]]
 name = "ASK_BURST"
 namespace_id = "1801"
@@ -30,7 +31,7 @@ namespace_id = "1801"
 # KV：每天的題數（次數限制第二層）和題數帳本都存在這裡，共用同一個。
 # 要先建一個 KV 再把下面這段的井號拿掉：
 #   npx wrangler kv namespace create ASK_KV
-# 把它印出來的 id 貼到 id = 那裡。DAILY_LIMIT 是每個 IP 每天的題數，數字還沒定
+# 把它印出來的 id 貼到 id = 那裡。DAILY_LIMIT 是每個帳號（沒帶憑證的照 IP）每天的題數，數字還沒定
 # [[kv_namespaces]]
 # binding = "ASK_KV"
 # id = "貼上 id"

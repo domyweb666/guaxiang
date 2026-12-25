@@ -165,6 +165,9 @@ final class AskChat: ObservableObject {
         case AskError.outOfQuestions:
             Paywall.ranOut(quota)
             shop.quotaChanged()
+            // 再跟中繼站查一次：剛買的題包可能還沒送到，或帳其實還有。
+            // 只查這一次，查回來還是 0 就停，不會一直問
+            shop.kickSync()
         case AskError.noEntitlement, AskError.badReceipt:
             let shop = shop
             Task { await shop.refresh() }
@@ -190,7 +193,8 @@ final class AskChat: ObservableObject {
             } else {
                 Paywall.noteAsked(quota: quota)
             }
-            if quota != nil { shop.quotaChanged() }
+            // 中繼站這次沒回題數、但手機存著上次的：那一份剛被減了一題，也要讓畫面重畫
+            if quota != nil || QuotaStore.value != nil { shop.quotaChanged() }
         } else {
             entries[i].error = error
         }

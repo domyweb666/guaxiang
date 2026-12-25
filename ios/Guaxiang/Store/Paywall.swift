@@ -52,13 +52,16 @@ enum Paywall {
     /// - 沒買完整版、手上也沒有題包：一律照手機算，就是 0，舊的題數不能拿來問
     /// - 剛買的題包（packs 裡有，中繼站還沒認帳）：先各加 10 題頂著，不會買了還是 0 題
     /// - 認過帳（acked）之後中繼站又拿掉的（退款）：不再加
+    /// - 中繼站拒收的（rejected，已經記在別的帳號上）：不算題數
     static func left(
-        asked: Int, purchased: Bool, packs: Set<String>, acked: Set<String> = [], quota: Quota?
+        asked: Int, purchased: Bool, packs: Set<String>, acked: Set<String> = [], rejected: Set<String> = [],
+        quota: Quota?
     ) -> Int {
-        guard let quota, purchased || !packs.isEmpty else {
-            return left(asked: asked, purchased: purchased, packs: packs.count)
+        let mine = packs.subtracting(rejected)
+        guard let quota, purchased || !mine.isEmpty else {
+            return left(asked: asked, purchased: purchased, packs: mine.count)
         }
-        let waiting = packs.subtracting(quota.packs).subtracting(acked).count
+        let waiting = mine.subtracting(quota.packs).subtracting(acked).count
         return max(0, quota.left) + waiting * packQuestions
     }
 
@@ -67,7 +70,32 @@ enum Paywall {
         guard enforced else { return nil }
         return left(
             asked: questionsAsked, purchased: purchased, packs: PackLedger.ids, acked: PackAcks.ids,
-            quota: QuotaStore.value)
+            rejected: PackRejects.ids, quota: QuotaStore.value)
+    }
+
+    /// 一次最多送幾包題包的憑證
+    static let packSendLimit = 20
+
+    /// 這次要送哪幾包題包給中繼站，回傳交易編號，順序照 held。
+    /// - 沒退款的：中繼站帳上沒有的都送（booked 是 nil 表示還沒存過題數，全部送）。
+    ///   不看手機上記的「認過帳」，中繼站的帳掉了一包，下次會自己補回去
+    /// - 退款的：還沒跟 Apple 說收到的（open）、認過帳的、帳上還有的才送，讓中繼站也拿掉
+    /// - 拒收過的不送
+    static func packsDue(
+        held: [String], revoked: Set<String> = [], open: Set<String> = [], acked: Set<String> = [],
+        rejected: Set<String> = [], booked: [String]?
+    ) -> [String] {
+        let onBooks = Set(booked ?? [])
+        var seen = Set<String>()
+        var due: [String] = []
+        for id in held where !rejected.contains(id) && seen.insert(id).inserted {
+            if revoked.contains(id) {
+                if open.contains(id) || acked.contains(id) || onBooks.contains(id) { due.append(id) }
+            } else if !onBooks.contains(id) {
+                due.append(id)
+            }
+        }
+        return Array(due.prefix(packSendLimit))
     }
 
     /// 沒買完整版，不能自己打字問
@@ -97,13 +125,31 @@ enum Paywall {
         } else if enforced {
             // 收費還沒開之前問的不算，免得一打開就沒題數
             QuestionCount.add()
+            // 存著中繼站上次回的題數：那一份也跟著少一題，不然畫面的題數會卡住不動
+            if var stored = QuotaStore.value {
+                stored.left = max(0, stored.left - 1)
+                stored.used += 1
+                QuotaStore.set(stored)
+            }
         }
         Achievements.count(AchievementCatalog.Counter.questions)
     }
 
-    /// 收下中繼站回的題數。手機上「問過幾題」跟著對齊，哪天連不上、退回手機自己算，兩邊才不會差太多
+    /// 收下中繼站回的題數。手機上「問過幾題」跟著對齊，哪天連不上、退回手機自己算，兩邊才不會差太多。
+    /// 中繼站拒收的題包（已經記在別的帳號上）：從手機的帳拿掉、記進拒收清單，之後不算題數也不再送。
+    /// 那筆交易跟 Apple 說收到是 Purchases 的事
     static func accept(_ quota: Quota) {
-        QuotaStore.set(quota)
+        // 帳上有的就不算拒收
+        let refused = Set(quota.rejected).subtracting(quota.packs)
+        if !refused.isEmpty {
+            PackRejects.add(refused)
+            let kept = PackLedger.ids.subtracting(refused)
+            if kept != PackLedger.ids { PackLedger.set(kept) }
+        }
+        // 拒收是這一次的事，已經另外記了，存檔不留
+        var stored = quota
+        stored.rejected = []
+        QuotaStore.set(stored)
         if QuestionCount.value != quota.used { QuestionCount.set(max(0, quota.used)) }
     }
 
@@ -133,6 +179,30 @@ struct Quota: Codable, Equatable {
     var used: Int
     /// 已經記在帳上的題包（Apple 那筆交易的編號）
     var packs: [String]
+    /// 這次送去、但已經記在別的帳號上的題包。中繼站沒回這一格、舊存檔沒有這一格，都是空的
+    var rejected: [String]
+
+    private enum CodingKeys: String, CodingKey {
+        case left, allowance, used, packs, rejected
+    }
+
+    init(left: Int, allowance: Int, used: Int, packs: [String], rejected: [String] = []) {
+        self.left = left
+        self.allowance = allowance
+        self.used = used
+        self.packs = packs
+        self.rejected = rejected
+    }
+
+    init(from decoder: Decoder) throws {
+        let box = try decoder.container(keyedBy: CodingKeys.self)
+        left = try box.decode(Int.self, forKey: .left)
+        allowance = try box.decode(Int.self, forKey: .allowance)
+        used = try box.decode(Int.self, forKey: .used)
+        packs = try box.decode([String].self, forKey: .packs)
+        // 可有可無；長得不對也當沒有，不能因為這一格讓整份題數讀不到
+        rejected = (try? box.decodeIfPresent([String].self, forKey: .rejected)) ?? []
+    }
 
     private struct Envelope: Decodable {
         let quota: Quota?
@@ -292,6 +362,33 @@ enum PackAcks {
         let text = all.sorted().joined(separator: ",")
         UserDefaults.standard.set(text, forKey: Storage.Keys.packsAcked)
         Keychain.set(text, for: Storage.Keys.packsAcked)
+    }
+}
+
+/// 中繼站拒收的題包：那筆已經記在別的帳號上，不算題數、不再送，看到就直接跟 Apple 說收到。
+/// 存法跟 PackLedger 一樣
+enum PackRejects {
+    private static var cached: Set<String>?
+
+    static var ids: Set<String> {
+        if let cached { return cached }
+        let all = PackLedger.merged(
+            keychain: Keychain.get(Storage.Keys.packsRejected),
+            defaults: UserDefaults.standard.string(forKey: Storage.Keys.packsRejected))
+        cached = all
+        return all
+    }
+
+    static func add(_ more: Set<String>) {
+        let all = ids.union(more)
+        if all != ids { set(all) }
+    }
+
+    static func set(_ all: Set<String>) {
+        cached = all
+        let text = all.sorted().joined(separator: ",")
+        UserDefaults.standard.set(text, forKey: Storage.Keys.packsRejected)
+        Keychain.set(text, for: Storage.Keys.packsRejected)
     }
 }
 

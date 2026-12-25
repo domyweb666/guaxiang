@@ -82,8 +82,8 @@ final class Purchases: ObservableObject {
     private var syncing = false
     /// 問到一半又有人要問（例如剛好買了題包）：這次問完再問一次
     private var syncAgain = false
-    /// 一次最多送幾包題包的憑證
-    private static let packLimit = 20
+    /// 拒收清單裡，已經去跟 Apple 說過收到的那幾筆。清單多了新的才再跑一次
+    private var sweptRejects: Set<String> = []
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -119,6 +119,13 @@ final class Purchases: ObservableObject {
             return
         }
         let id = String(deal.id)
+        // 中繼站拒收過的（已經記在別的帳號上）：不記帳、不送，直接說收到
+        if PackRejects.ids.contains(id) {
+            PackLedger.remove(id)
+            if packs != PackLedger.count { packs = PackLedger.count }
+            await deal.finish()
+            return
+        }
         let revoked = deal.revocationDate != nil
         if revoked {
             PackLedger.remove(id)
@@ -179,15 +186,16 @@ final class Purchases: ObservableObject {
         return found
     }
 
-    /// 這次要送給中繼站的題包：還沒認帳的；退款的只送中繼站帳上可能還有的那幾筆，讓它也拿掉
+    /// 這次要送給中繼站的題包：中繼站帳上沒有的都送（規則在 Paywall.packsDue）；
+    /// 退款的只送中繼站帳上可能還有的那幾筆，讓它也拿掉
     private func owed(_ all: [PackReceipt]) -> [PackReceipt] {
-        let acked = PackAcks.ids
-        let booked = Set(QuotaStore.value?.packs ?? [])
-        let due = all.filter { receipt in
-            if receipt.revoked { return receipt.open || acked.contains(receipt.id) || booked.contains(receipt.id) }
-            return !acked.contains(receipt.id)
-        }
-        return Array(due.prefix(Self.packLimit))
+        let due = Set(
+            Paywall.packsDue(
+                held: all.map { $0.id },
+                revoked: Set(all.filter { $0.revoked }.map { $0.id }),
+                open: Set(all.filter { $0.open }.map { $0.id }),
+                acked: PackAcks.ids, rejected: PackRejects.ids, booked: QuotaStore.value?.packs))
+        return all.filter { due.contains($0.id) }
     }
 
     /// 完整版那一筆的憑證。退款過的也照送，中繼站自己會看
@@ -198,7 +206,7 @@ final class Purchases: ObservableObject {
         return latest.jwsRepresentation
     }
 
-    /// 給中繼站看的購買憑證：完整版那一筆，加上還沒認帳的題包
+    /// 給中繼站看的購買憑證：完整版那一筆，加上中繼站帳上還沒有的題包
     func entitlement() async -> (full: String?, packs: [String]) {
         let full = await fullReceipt()
         let packs = owed(await packReceipts()).map(\.jws)
@@ -223,54 +231,84 @@ final class Purchases: ObservableObject {
         } while syncAgain
     }
 
-    /// 不等結果：買完、收到交易時用，中繼站慢或連不到都不能卡住購買
-    private func kickSync() {
+    /// 不等結果：買完、收到交易、問古書被說題數用完時用，中繼站慢或連不到都不能卡住
+    func kickSync() {
         Task { await syncQuota() }
     }
 
     private func syncOnce(_ url: URL) async {
-        let sent = owed(await packReceipts())
-        let proof = (full: await fullReceipt(), packs: sent.map(\.jws))
+        let held = await packReceipts()
+        let sent = owed(held)
+        let proof = (full: await fullReceipt(), packs: sent.map { $0.jws })
+        let sentIDs = Set(sent.map { $0.id })
         do {
-            // 回 nil 是中繼站還沒開始記帳：沒有帳可以對，題包先留著不說收到
             if let quota = try await AskClient().balance(url, entitlement: proof) {
-                await book(quota, sent: sent)
+                await book(quota, held: held, sent: sentIDs)
+            } else {
+                // 查成了但沒有題數：中繼站沒在記帳。存著的那份不能再用，退回手機自己算；
+                // 沒有帳可以對，題包先留著不說收到
+                if QuotaStore.value != nil { QuotaStore.set(nil) }
+                quotaChanged()
             }
         } catch {
             if case .refused(_, let code, let quota)? = error as? AskError {
                 Self.log.error("quota refused: \(code ?? "unknown", privacy: .public)")
-                if let quota { await book(quota, sent: sent) }
+                if let quota { await book(quota, held: held, sent: sentIDs) }
             } else {
                 Self.log.error("quota failed: \(String(describing: type(of: error)), privacy: .public)")
             }
         }
     }
 
-    /// 中繼站回了題數：存起來，認了帳的題包跟 Apple 說收到。
-    /// 退款的題包等中繼站也拿掉了才結
-    private func book(_ quota: Quota, sent: [PackReceipt]) async {
+    /// 中繼站回了題數：存起來，帳上有的題包跟 Apple 說收到（這次沒送、但帳上已經有的也一起結）。
+    /// 退款的題包等中繼站也拿掉了才結；拒收的直接結
+    private func book(_ quota: Quota, held: [PackReceipt], sent: Set<String>) async {
+        // 拒收的在這裡面從手機的帳拿掉、記進拒收清單
         Paywall.accept(quota)
         let booked = Set(quota.packs)
         PackAcks.add(booked)
-        for receipt in sent {
-            if receipt.revoked {
+        let rejected = PackRejects.ids
+        for receipt in held {
+            if rejected.contains(receipt.id) {
+                if receipt.open { await receipt.deal.finish() }
+            } else if receipt.revoked {
+                guard sent.contains(receipt.id) else { continue }
                 PackLedger.remove(receipt.id)
                 guard !booked.contains(receipt.id) else { continue }
                 PackAcks.remove(receipt.id)
                 await receipt.deal.finish()
             } else if booked.contains(receipt.id) {
                 PackLedger.add(receipt.id)
-                await receipt.deal.finish()
+                if receipt.open || sent.contains(receipt.id) { await receipt.deal.finish() }
             }
         }
+        sweptRejects = rejected
         quotaChanged()
     }
 
+    /// 拒收清單裡還沒跟 Apple 說收到的，找出來結掉
+    private func finishRejected() async {
+        let rejected = PackRejects.ids
+        guard !rejected.isEmpty else { return }
+        for await result in StoreKit.Transaction.unfinished {
+            guard case .verified(let deal) = result, deal.productID == Paywall.packProductID,
+                rejected.contains(String(deal.id))
+            else { continue }
+            await deal.finish()
+        }
+    }
+
     /// 題數變了（查到的、問古書順便回的）：讓畫面重畫。
-    /// 中繼站帳上有手機還沒對過的題包，就再查一次，把那幾筆跟 Apple 說收到
+    /// 中繼站帳上有手機還沒對過的題包，就再查一次，把那幾筆跟 Apple 說收到；
+    /// 問古書順便回的題數裡有新拒收的題包，也去結掉
     func quotaChanged() {
         quota = QuotaStore.value
         if packs != PackLedger.count { packs = PackLedger.count }
+        let rejected = PackRejects.ids
+        if rejected != sweptRejects {
+            sweptRejects = rejected
+            Task { await finishRejected() }
+        }
         if let now = quota, !Set(now.packs).isSubset(of: PackAcks.ids) { kickSync() }
     }
 
