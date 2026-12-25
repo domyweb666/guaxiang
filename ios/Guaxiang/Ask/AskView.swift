@@ -195,14 +195,18 @@ struct AskView: View {
 
     private var greeting: some View {
         VStack(spacing: Theme.section) {
-            VStack(spacing: Theme.item) {
-                Text("想問哪裡？").font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                Text("古書怎麼說你的臉，直接打就好。")
-                    .font(.subheadline)
-                    .foregroundStyle(Theme.secondary)
+            if Paywall.questionsLeft == 0 {
+                // 不能打字問的時候，「直接打就好」那兩行不放：這張卡排最上面，按鈕一打開就看得到
+                noQuestions
+            } else {
+                VStack(spacing: Theme.item) {
+                    Text("想問哪裡？").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                    Text("古書怎麼說你的臉，直接打就好。")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.secondary)
+                }
+                .multilineTextAlignment(.center)
             }
-            .multilineTextAlignment(.center)
-            if Paywall.questionsLeft == 0 { noQuestions }
             abilities
             disclaimer
             if !ready { notReady }
@@ -233,12 +237,12 @@ struct AskView: View {
         Card {
             CardBlock(divider: false) {
                 if Paywall.needsFull {
-                    Text("自己打字問在完整版裡").font(.headline)
+                    Text("自己打字問在完整版裡").font(.headline).accessibilityAddTraits(.isHeader)
                     Text("買完整版可以問 \(Paywall.includedQuestions) 題。下面這幾題直接從報告回答，不算題數，可以點。")
                         .fixedSize(horizontal: false, vertical: true)
                     PaywallButton { openPaywall() }.padding(.top, Theme.tight)
                 } else {
-                    Text("題數用完了").font(.headline)
+                    Text("題數用完了").font(.headline).accessibilityAddTraits(.isHeader)
                     Text("再買 \(Paywall.packQuestions) 題可以繼續問。下面這幾題直接從報告回答，不算題數，還可以點。")
                         .fixedSize(horizontal: false, vertical: true)
                     if let packLine {

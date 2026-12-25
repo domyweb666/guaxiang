@@ -154,7 +154,7 @@ final class PaywallShots: XCTestCase {
         XCTAssertTrue(text("其他古書說法在完整版裡").waitForExistence(timeout: 10))
         shot("3-others")
         app.tabBars.buttons["問古書"].tap()
-        XCTAssertTrue(text("想問哪裡").waitForExistence(timeout: 10))
+        XCTAssertTrue(text("自己打字問在完整版裡").waitForExistence(timeout: 10))
         shot("3-ask")
         XCTAssertFalse(button("財運").exists, "鎖住的題還在小籤上")
         app.tabBars.buttons["設定"].tap()
@@ -177,6 +177,7 @@ final class PaywallShots: XCTestCase {
         XCTAssertTrue(text("自己打字問在完整版裡").waitForExistence(timeout: 10))
         sleep(1)
         shot("4-ask-out")
+        if mode != "large" { XCTAssertTrue(button("看完整版有什麼").isHittable, "按鈕要一打開就按得到") }
         // 現成的題目照樣能點
         button("五官，哪幾項").tap()
         XCTAssertTrue(text("直接從你的報告回答").waitForExistence(timeout: 10))
