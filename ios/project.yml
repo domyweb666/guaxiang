@@ -68,11 +68,17 @@ targets:
     type: bundle.unit-test
     platform: iOS
     sources:
-      - GuaxiangTests
+      - path: GuaxiangTests
+        excludes:
+          - "*.storekit"
+      # StoreKit 的測試商店（購買測試用，不連 App Store）：當資源帶進測試包，不進 App
+      - path: GuaxiangTests/Full.storekit
+        buildPhase: resources
       - path: ../rules.json
         buildPhase: resources
     dependencies:
       - target: Guaxiang
+      - sdk: StoreKitTest.framework
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.domyweb.guaxiang.GuaxiangTests

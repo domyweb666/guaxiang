@@ -1,0 +1,226 @@
+import Foundation
+import StoreKit
+import os
+
+/// 按了購買之後的結果
+enum BuyResult: Equatable {
+    case ok, busy, cancel, pending, unconfirmed, unverified, offline, blocked, fail
+
+    /// 購買頁按鈕上面那一句。買好了直接關頁，取消不是錯，都不用講
+    var message: String? {
+        switch self {
+        case .ok, .busy, .cancel: return nil
+        case .pending: return "等家長同意。同意之後，完整版會自己打開。"
+        case .unconfirmed: return "Apple 還沒回覆買好了沒。等一下按「恢復購買」，不會重複扣款。"
+        case .unverified: return "這筆購買驗不過，完整版還沒打開。按「恢復購買」再試一次。"
+        case .offline: return "連不到 App Store，沒有扣款。檢查網路再試一次。"
+        case .blocked: return "這個 Apple 帳號現在不能買。看一下「螢幕使用時間」有沒有關掉 App 內購買。"
+        case .fail: return "沒有買成，請再試一次。"
+        }
+    }
+}
+
+/// 按了恢復購買之後的結果
+enum RestoreResult: Equatable {
+    case ok, busy, cancel, none, unverified, offline
+}
+
+/// 完整版的買賣：問 Apple 買了沒、讀價格、買、恢復購買。做法照茄記 2.x 的 Purchases。
+/// - 買了沒只看 Transaction.currentEntitlements：驗過簽章、沒被退款的才算
+/// - 手機上記的那一格只是上次的結果：打開 app、回到前景、買完、恢復完都重問一次，以 Apple 為準
+/// - 不存憑證、不印交易內容、不連自己的伺服器
+/// - 價格只用 App Store 傳回來的字，畫面上不寫死
+@MainActor
+final class Purchases: ObservableObject {
+    static let shared = Purchases()
+    /// 跟 Apple 要價格最多等幾秒（豆鍵被退過：審查的 iPad 上一直轉圈）
+    static let patience: Double = 10
+    private static let log = Logger(subsystem: "org.domyweb.guaxiang", category: "purchase")
+
+    @Published private(set) var full: Bool
+    @Published private(set) var price: String?
+    @Published private(set) var priceFailed = false
+    /// 正在買或正在恢復，那兩顆先不能再點
+    @Published private(set) var busy = false
+    /// 剛買好、剛恢復：報告上面放一句，離開報告就收掉
+    @Published var notice: String?
+    static let boughtNotice = "完整版買好了"
+
+    private let defaults: UserDefaults
+    private var started = false
+    private var pricing = false
+    private var updates: Task<Void, Never>?
+    private var lastUnverified = false
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        full = defaults.bool(forKey: Storage.Keys.fullVersion)
+    }
+
+    /// 打開 app 時叫一次。之後聽著別處完成的交易：家長同意、退款、別台手機買的
+    func start() {
+        guard !started else { return }
+        started = true
+        updates = Task { [weak self] in
+            for await result in StoreKit.Transaction.updates {
+                if case .verified(let deal) = result { await deal.finish() }
+                await self?.refresh()
+            }
+        }
+        Task {
+            for await result in StoreKit.Transaction.unfinished {
+                if case .verified(let deal) = result { await deal.finish() }
+            }
+            await refresh()
+        }
+    }
+
+    /// 重新問一次買了沒
+    func refresh() async {
+        var owned = false
+        var unverified = false
+        for await result in StoreKit.Transaction.currentEntitlements {
+            switch result {
+            case .verified(let deal) where deal.productID == Paywall.fullReportProductID:
+                if deal.revocationDate == nil { owned = true }
+            case .unverified(let deal, _) where deal.productID == Paywall.fullReportProductID:
+                unverified = true
+            default:
+                break
+            }
+        }
+        lastUnverified = unverified && !owned
+        // 先記下來再通知畫面：畫面重畫時會去讀 Paywall.purchased
+        defaults.set(owned, forKey: Storage.Keys.fullVersion)
+        if full != owned { full = owned }
+        if !owned, notice != nil { notice = nil }
+    }
+
+    /// 讀價格。讀不到就照實說，讓人點一下重試
+    func loadPrice() {
+        guard Paywall.enforced, !pricing, !full, price == nil else { return }
+        pricing = true
+        if priceFailed { priceFailed = false }
+        Task {
+            defer { pricing = false }
+            do {
+                let product = try await product()
+                price = product?.displayPrice
+            } catch {
+                Self.log.error("price failed: \(String(describing: type(of: error)), privacy: .public)")
+            }
+            priceFailed = price == nil
+        }
+    }
+
+    private func product() async throws -> Product? {
+        try await Timeout.run(Self.patience) {
+            try await Product.products(for: [Paywall.fullReportProductID]).first
+        }
+    }
+
+    func buy() async -> BuyResult {
+        guard !busy else { return .busy }
+        busy = true
+        defer { busy = false }
+        do {
+            // 只有跟 Apple 要商品這一步限時。付款視窗出來之後人在按，不能限
+            guard let product = try await product() else { return .fail }
+            switch try await product.purchase() {
+            case .success(.verified(let deal)):
+                await deal.finish()
+                await refresh()
+                guard full else { return .unconfirmed }
+                notice = Self.boughtNotice
+                return .ok
+            case .success(.unverified):
+                await refresh()
+                return .unverified
+            case .userCancelled:
+                return .cancel
+            case .pending:
+                return .pending
+            @unknown default:
+                return .fail
+            }
+        } catch {
+            Self.log.error("buy failed: \(String(describing: type(of: error)), privacy: .public)")
+            return Self.failure(error)
+        }
+    }
+
+    func restore() async -> RestoreResult {
+        guard !busy else { return .busy }
+        busy = true
+        defer { busy = false }
+        do {
+            try await AppStore.sync()
+        } catch {
+            if case .userCancelled? = error as? StoreKitError { return .cancel }
+            Self.log.error("restore failed: \(String(describing: type(of: error)), privacy: .public)")
+            return .offline
+        }
+        await refresh()
+        if full {
+            notice = RestoreResult.ok.message
+            return .ok
+        }
+        return lastUnverified ? .unverified : .none
+    }
+
+    /// StoreKit 丟出來的錯換成畫面要分的幾種。認不得的當一般失敗
+    nonisolated static func failure(_ error: Error) -> BuyResult {
+        if error is Timeout.Expired { return .offline }
+        if let kit = error as? StoreKitError {
+            switch kit {
+            case .userCancelled: return .cancel
+            case .networkError: return .offline
+            case .notAvailableInStorefront, .notEntitled: return .blocked
+            default: return .fail
+            }
+        }
+        if case .purchaseNotAllowed? = error as? Product.PurchaseError { return .blocked }
+        return .fail
+    }
+}
+
+/// 等一件事最多幾秒，超過就當失敗。StoreKit 不理會取消，用 task group 會等它跑完，等於沒設時限
+/// （豆鍵 2026-11-11 被退的原因）。改成兩個各跑各的，先到的算數
+enum Timeout {
+    struct Expired: Error {}
+
+    static func run<T: Sendable>(_ seconds: Double, _ work: @escaping @Sendable () async throws -> T) async throws -> T {
+        try await withCheckedThrowingContinuation { continuation in
+            let reply = ReplyOnce(continuation)
+            Task {
+                do {
+                    reply.send(.success(try await work()))
+                } catch {
+                    reply.send(.failure(error))
+                }
+            }
+            Task {
+                try? await Task.sleep(for: .seconds(seconds))
+                reply.send(.failure(Expired()))
+            }
+        }
+    }
+}
+
+/// 只讓第一個回覆送出去（continuation 回覆兩次會閃退）
+private final class ReplyOnce<T>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<T, Error>?
+
+    init(_ continuation: CheckedContinuation<T, Error>) {
+        self.continuation = continuation
+    }
+
+    func send(_ result: Result<T, Error>) {
+        lock.lock()
+        let waiting = continuation
+        continuation = nil
+        lock.unlock()
+        waiting?.resume(with: result)
+    }
+}

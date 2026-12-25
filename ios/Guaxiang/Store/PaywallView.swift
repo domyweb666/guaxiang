@@ -1,96 +1,310 @@
 import SwiftUI
+import VeggieKit
 
-/// 完整版。只從被鎖的那一區或設定頁的「完整版」進來，沒有常駐的升級橫幅（準則 6-17）。
-/// 一打開就看得到關閉鍵；拒絕寫「先不用」；按鈕寫「購買」不寫「解鎖」（6-16）；付錢前看得到樣子（3-29）。
-/// 價格、題數、承諾句都還沒定（.vibe/代決清單.md），StoreKit 第 8 步才接，現在 Paywall.enforced 是 false，這頁不會出現。
+/// 完整版的購買頁：整本相書的目錄（畫布「瓜相 收費畫面」的甲，多米 2026-12-25 選的）。
+/// 只從鎖住的那一區、題數問完、設定頁進來，沒有常駐的升級橫幅（準則 6-17）。
+/// 一打開就看得到關閉鍵；拒絕寫「先不用」；按鈕寫「購買」不寫「解鎖」（6-16）；價格用 App Store 傳回來的字（6-13）。
+/// 不做倒數、限時、預先勾選、晚出現的關閉鍵。
 struct PaywallView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ObservedObject private var shop = Purchases.shared
+    /// 按鈕上面那一句：沒買成的原因、恢復的結果
+    @State private var message: String?
+
+    /// 目錄照自己的報告寫。範例報告不算
+    private var offer: PaywallOffer {
+        PaywallOffer(report: model.isSample ? model.saved : model.report ?? model.saved, asks: AskClient.isReady)
+    }
 
     var body: some View {
+        let offer = offer
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.group) {
-                    HStack {
-                        Spacer()
-                        Button { dismiss() } label: {
-                            Image(systemName: "xmark")
-                                .font(.subheadline.weight(.bold))
-                                .foregroundStyle(Color.primary)
-                                .frame(width: Theme.touch, height: Theme.touch)
-                                .background(Theme.fill)
-                                .clipShape(Circle())
-                        }
-                        .buttonStyle(PressStyle())
-                        .accessibilityLabel("關閉")
+                    head
+                    if let warning = offer.warning {
+                        Text(warning)
+                            .font(.subheadline)
+                            .foregroundStyle(Theme.bad)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, Theme.cardPad)
+                            .padding(.vertical, Theme.group)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(Theme.badSoft)
+                            .clipShape(RoundedRectangle(cornerRadius: Theme.innerRadius, style: .continuous))
                     }
-                    .padding(.top, Theme.cardPad)
-                    VStack(alignment: .leading, spacing: Theme.tight) {
-                        Text("完整版").font(.title.bold()).accessibilityAddTraits(.isHeader)
-                        Text("一次付清，這支 Apple ID 之後都能用。").foregroundStyle(Theme.secondary)
-                    }
-                    .padding(.horizontal, Theme.tight)
-                    Card {
-                        line("臉的三段、人生十二件事、其他古書說法", divider: false)
-                        line("問古書 \(Paywall.includedQuestions) 題")
-                        line("再掃幾次都會出完整報告")
-                    }
-                    .padding(.top, Theme.section - Theme.group)
-                    sample
+                    contents(offer.chapters)
+                    Note("內容是古書怎麼說你的臉，有相符的，也會有不同的。").padding(.horizontal, Theme.tight)
+                    // 字放到最大時底部只留兩顆鈕，免得把目錄擠掉
+                    if typeSize.isAccessibilitySize { restoreButton }
                 }
                 .padding(.horizontal, Theme.screenMargin)
+                .padding(.top, Theme.section)
                 .padding(.bottom, Theme.section)
             }
-            BottomBar {
-                Button("購買完整版") {
-                    // 第 8 步接 StoreKit：只由這顆按鈕觸發付款視窗，價格用 displayPrice（6-13）
-                }
-                .buttonStyle(.primary)
-                Button("先不用") { dismiss() }.buttonStyle(.textOnly)
-                Button("恢復購買") {
-                    // 第 8 步接 StoreKit，結果用 VeggieText 的三句
-                }
-                .font(.footnote)
-                .foregroundStyle(Theme.secondary)
-                .frame(minHeight: Theme.touch)
-            }
+            bar
         }
         .background(Theme.canvas.ignoresSafeArea())
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+        .presentationCornerRadius(Theme.windowRadius)
+        // 正在付款時不要一滑就關掉，結果才有地方講
+        .interactiveDismissDisabled(shop.busy)
+        .onAppear { shop.loadPrice() }
+        // 別處買好了（家長同意、另一台手機）：這頁沒事做了
+        .onChange(of: shop.full) { _, full in if full { dismiss() } }
     }
 
-    private func line(_ text: String, divider: Bool = true) -> some View {
+    private var head: some View {
+        HStack(alignment: .top, spacing: Theme.item) {
+            VStack(alignment: .leading, spacing: Theme.tight / 2) {
+                Text("完整版")
+                    .font(Theme.dailyLine)
+                    .foregroundStyle(Theme.ink)
+                    .accessibilityAddTraits(.isHeader)
+                Text("一次付清，這個 Apple 帳號之後都能用。")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.leading, Theme.tight)
+            Button { dismiss() } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: Theme.touchIcon, weight: .semibold))
+                    .foregroundStyle(Theme.ink)
+                    .frame(width: Theme.touch, height: Theme.touch)
+                    .background(Theme.fill)
+                    .clipShape(Circle())
+                    .contentShape(Circle())
+            }
+            .buttonStyle(PressStyle())
+            .accessibilityLabel("關閉")
+        }
+    }
+
+    // MARK: 目錄
+
+    private func contents(_ chapters: [PaywallOffer.Chapter]) -> some View {
         VStack(spacing: 0) {
-            if divider { RowDivider() }
-            HStack(alignment: .firstTextBaseline, spacing: Theme.group) {
-                Image(systemName: "circle.fill").font(.caption2).foregroundStyle(Theme.accent).accessibilityHidden(true)
-                Text(text)
-                Spacer(minLength: 0)
+            ForEach(chapters) { c in
+                if c != chapters.first { Rectangle().fill(Theme.tocDivider).frame(height: Theme.hairline) }
+                row(c)
+            }
+        }
+        .background(alignment: .leading) {
+            Rectangle()
+                .fill(Theme.tocLine)
+                .frame(width: Theme.hairline)
+                .padding(.leading, TocMetrics.numberWidth)
+                .accessibilityHidden(true)
+        }
+        .background(Theme.card)
+        .clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
+    }
+
+    private func row(_ c: PaywallOffer.Chapter) -> some View {
+        HStack(spacing: 0) {
+            Text(c.number)
+                .font(c.number == "加" ? Theme.quoteSmall : Theme.tocNumber)
+                .foregroundStyle(c.free || c.number == "加" ? Theme.secondary : Theme.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .frame(width: TocMetrics.numberWidth)
+                .accessibilityHidden(true)
+            // 一行放得下就把右邊的字排在旁邊，放不下（字放大）就排到下面
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Theme.item) {
+                    title(c).fixedSize()
+                    Spacer(minLength: Theme.item)
+                    side(c)
+                }
+                VStack(alignment: .leading, spacing: Theme.tight) {
+                    title(c)
+                    side(c)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.horizontal, Theme.cardPad)
-            .padding(.vertical, Theme.rowPadV)
+        }
+        .padding(.vertical, Theme.item)
+        .frame(maxWidth: .infinity, minHeight: c.free ? Theme.touch : Theme.rowHeight)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func title(_ c: PaywallOffer.Chapter) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(c.title)
+                .font(c.free ? .body : .body.weight(.semibold))
+                .foregroundStyle(c.free ? Theme.secondary : Theme.ink)
+            if let detail = c.detail {
+                Text(detail).font(.footnote).foregroundStyle(Theme.secondary)
+            }
         }
     }
 
-    /// 付錢前先看樣子：十二件事「錢財」那張卡，內容是規則庫的真條文，標明是範例
-    @ViewBuilder private var sample: some View {
-        if let rules = model.rules, let g = rules.palaces.first(where: { $0.id == "caibo" }) {
-            Note("付錢前先看樣子（範例）").padding(.top, Theme.section - Theme.group).padding(.horizontal, Theme.tight)
-            Card {
-                CardBlock(divider: false) {
-                    HStack {
-                        Text(g.topic).font(.headline)
-                        Spacer()
-                        InfoButton(subject: g.topic) {
-                            BookNote.palace(g)
-                        }
-                    }
-                    if let say = g.say {
-                        Text(say.good).font(.title3.weight(.bold)).foregroundStyle(Theme.ink)
-                        Text(say.pass).fixedSize(horizontal: false, vertical: true)
-                    }
-                    
+    @ViewBuilder private func side(_ c: PaywallOffer.Chapter) -> some View {
+        if c.free {
+            Text("已經看得到").font(.footnote).foregroundStyle(Theme.secondary).fixedSize()
+        } else if let badge = c.badge {
+            LockBadge(badge)
+        }
+    }
+
+    // MARK: 底部
+
+    private var bar: some View {
+        BottomBar {
+            if let line = message ?? (shop.priceFailed ? "App Store 沒有回應，價格還沒讀到。" : nil) {
+                Text(line)
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.ink)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            main
+            VStack(spacing: 0) {
+                Button { dismiss() } label: {
+                    Text("先不用")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(Theme.ink)
+                        .frame(maxWidth: .infinity, minHeight: Theme.touch)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(PressStyle())
+                if !typeSize.isAccessibilitySize { restoreButton }
             }
         }
+        .overlay(alignment: .top) { Rectangle().fill(Theme.separator).frame(height: Theme.hairline) }
+    }
+
+    /// 價格讀到了才能買；正在讀寫「正在讀價格」；讀不到換成重試
+    @ViewBuilder private var main: some View {
+        if shop.busy {
+            Button("處理中") {}.buttonStyle(.primary).disabled(true)
+        } else if let price = shop.price {
+            Button("購買完整版　\(price)") { buy() }.buttonStyle(.primary)
+        } else if shop.priceFailed {
+            Button {
+                message = nil
+                shop.loadPrice()
+            } label: {
+                Label("點一下重試", systemImage: "arrow.clockwise")
+            }
+            .buttonStyle(.ghost)
+        } else {
+            Button("正在讀價格") {}.buttonStyle(.primary).disabled(true)
+        }
+    }
+
+    private var restoreButton: some View {
+        Button { restore() } label: {
+            Text(VeggieText.restore)
+                .font(.footnote)
+                .foregroundStyle(Theme.secondary)
+                .frame(maxWidth: .infinity, minHeight: Theme.touch)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
+        .disabled(shop.busy)
+    }
+
+    private func buy() {
+        message = nil
+        Task {
+            let result = await shop.buy()
+            // 買好了由上面的 onChange 收頁
+            if result == .ok {
+                AccessibilityNotification.Announcement(Purchases.boughtNotice).post()
+            } else {
+                say(result.message)
+            }
+        }
+    }
+
+    private func restore() {
+        message = nil
+        Task {
+            let result = await shop.restore()
+            say(result.message)
+        }
+    }
+
+    private func say(_ text: String?) {
+        message = text
+        if let text { AccessibilityNotification.Announcement(text).post() }
+    }
+}
+
+extension RestoreResult {
+    /// 恢復購買之後講的那一句（蔬菜家族共用的字）。取消不用講
+    var message: String? {
+        switch self {
+        case .ok: return VeggieText.restored
+        case .none: return VeggieText.restoreNothing
+        case .offline, .unverified: return VeggieText.restoreFailed
+        case .busy, .cancel: return nil
+        }
+    }
+}
+
+/// 琥珀色小標：「完整版」「3 件有 1 件」
+struct LockBadge: View {
+    let text: String
+
+    init(_ text: String) {
+        self.text = text
+    }
+
+    var body: some View {
+        Text(text)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(Theme.bad)
+            .padding(.horizontal, Theme.item)
+            .padding(.vertical, Theme.tight / 2)
+            .background(Theme.badSoft)
+            .clipShape(Capsule())
+            .fixedSize()
+    }
+}
+
+/// 「看完整版有什麼」：打開購買頁的那顆鈕。價格讀到了就放在右邊。
+/// 購買頁由外面那一頁掛：這顆鈕買完就跟著鎖住的那張卡一起不見，掛在它身上會收不好
+struct PaywallButton: View {
+    @ObservedObject private var shop = Purchases.shared
+    let open: () -> Void
+
+    var body: some View {
+        Button(shop.price.map { "看完整版有什麼　\($0)" } ?? "看完整版有什麼", action: open)
+            .buttonStyle(.primary)
+            .onAppear { shop.loadPrice() }
+    }
+}
+
+/// 剛買好、剛恢復的那一句，放在報告的分段鈕上面
+struct PurchaseNotice: View {
+    @ObservedObject private var shop = Purchases.shared
+
+    var body: some View {
+        if let notice = shop.notice {
+            HStack(spacing: Theme.item) {
+                Image(systemName: "checkmark").font(.body.weight(.semibold)).accessibilityHidden(true)
+                Text(line(notice)).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(Theme.ink)
+            .padding(.horizontal, Theme.cardPad)
+            .padding(.vertical, Theme.group)
+            .background(Theme.fill)
+            .clipShape(RoundedRectangle(cornerRadius: Theme.innerRadius, style: .continuous))
+        }
+    }
+
+    private func line(_ notice: String) -> String {
+        guard AskClient.isReady, let left = Paywall.questionsLeft else { return notice + "。" }
+        return notice + "，問古書還能問 \(left) 題。"
     }
 }

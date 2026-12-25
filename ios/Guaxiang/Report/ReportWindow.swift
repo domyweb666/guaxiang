@@ -11,6 +11,7 @@ enum ReportTab: String, Hashable, CaseIterable {
 /// 這裡面的提示和推入頁都掛在視窗自己身上；掛在報告頁會被視窗擋住、跳不出來
 struct ReportWindow: View {
     @EnvironmentObject private var model: AppModel
+    @ObservedObject private var shop = Purchases.shared
     let report: Report
     @Binding var tab: ReportTab
     /// 「面相」那一頁現在看哪一區，照片跟著亮
@@ -210,7 +211,8 @@ struct ReportWindow: View {
         if let wx = report.wuxing, let type = report.rules.wuxing.types[wx.host], type.good != nil {
             parts.append(type.plainShape)
         }
-        if !report.highlights.isEmpty { parts.append("古書對上 \(report.highlights.count) 條") }
+        let count = report.shownHighlights.count
+        if count > 0 { parts.append("古書對上 \(count) 條") }
         return parts.isEmpty ? nil : parts.joined(separator: "・")
     }
 
@@ -238,7 +240,7 @@ struct ReportWindow: View {
     /// 附 其他古書說法、這次沒看的、標註圖。編號右邊一條朱色直線貫穿整張卡
     private var toc: some View {
         VStack(spacing: 0) {
-            plainEntry(.others, number: "附", appendix: true, value: report.others.isEmpty ? "沒有對上" : "\(report.others.count) 條")
+            plainEntry(.others, number: "附", appendix: true, value: othersValue)
             TocDivider()
             plainEntry(.cannotSee, number: "附", appendix: true, value: "\(unseenCount) 項")
             TocDivider()
@@ -255,6 +257,12 @@ struct ReportWindow: View {
         .clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
     }
 
+    /// 鎖著的時候右邊只放「完整版」小標
+    private var othersValue: String? {
+        if report.locks(.others) { return nil }
+        return report.others.isEmpty ? "沒有對上" : "\(report.others.count) 條"
+    }
+
     /// 「這次沒看的」那一頁列了幾項：古書寫了但掃不到的、十二件事裡看不到的、你選了不看的
     private var unseenCount: Int {
         report.rules.cannotSee.count + report.unseenTopics.count
@@ -268,7 +276,7 @@ struct ReportWindow: View {
         Button {
             path.append(s)
         } label: {
-            TocRow(number: number, appendix: appendix, locked: s.locked, label: label)
+            TocRow(number: number, appendix: appendix, locked: report.locks(s), label: label)
         }
         .buttonStyle(.plain)
     }
@@ -282,7 +290,7 @@ struct ReportWindow: View {
 }
 
 /// 目錄的尺寸。Theme 沒有對應的名字，照設計稿 OverviewBook 先放這裡
-private enum TocMetrics {
+enum TocMetrics {
     /// 左邊放編號的那一欄，直線畫在它右邊
     static let numberWidth: CGFloat = 50
 }
@@ -313,13 +321,7 @@ private struct TocRow<RowLabel: View>: View {
             HStack(spacing: Theme.item) {
                 label.frame(maxWidth: .infinity, alignment: .leading)
                 if locked {
-                    Text("完整版")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(Theme.bad)
-                        .padding(.horizontal, Theme.item)
-                        .padding(.vertical, Theme.tight / 2)
-                        .background(Theme.badSoft)
-                        .clipShape(Capsule())
+                    LockBadge("完整版")
                 }
                 if chevron {
                     Image(systemName: "chevron.right")

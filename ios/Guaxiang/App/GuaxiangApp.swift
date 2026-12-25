@@ -20,6 +20,7 @@ struct GuaxiangApp: App {
                 .onAppear {
                     Appearance.stored.apply()
                     AchievementBannerCenter.shared.start()
+                    Purchases.shared.start()
                     #if DEBUG
                         Shots.run(model)
                     #endif
@@ -31,6 +32,8 @@ struct GuaxiangApp: App {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 Task { await SupportChatSetup.refreshUnread() }
+                // 退款、家長同意、別台手機買的，回來時重問一次
+                Task { await Purchases.shared.refresh() }
             }
         }
     }
@@ -108,7 +111,7 @@ final class AppModel: ObservableObject {
         guard let rules else { return }
         openAt = nil
         opening = false
-        report = Report(measurement: Sample.measurement(rulesVersion: rules.version), rules: rules)
+        report = Report.sample(rules)
         isSample = true
         path = [.report]
         Achievements.mark(AchievementCatalog.Counter.sample)
@@ -251,6 +254,7 @@ struct RootView: View {
 /// 掃過：你的相書、問古書（今日一句拿掉，多米 2026-12-11），「再掃一次」照設計稿留在底部（要不要移進相書卡，多米還沒講）
 struct HomeView: View {
     @EnvironmentObject private var model: AppModel
+    @ObservedObject private var shop = Purchases.shared
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.scenePhase) private var scenePhase
     @State private var showSettings = false
@@ -375,7 +379,7 @@ struct HomeView: View {
         profile = model.storage.load(Profile.self, from: .profile) ?? Profile()
         if model.saved == nil {
             if sample == nil, let rules = model.rules {
-                sample = Report(measurement: Sample.measurement(rulesVersion: rules.version), rules: rules)
+                sample = Report.sample(rules)
             }
         }
     }
@@ -405,7 +409,7 @@ struct HomeView: View {
                         .foregroundStyle(Theme.secondary)
                 }
                 shapeLine(r, withShape: true)
-                let rows = Array(r.highlights.prefix(3))
+                let rows = Array(r.shownHighlights.prefix(3))
                 if !rows.isEmpty {
                     Rectangle().fill(Theme.separator).frame(height: Theme.hairline)
                     highlightRows(rows)
@@ -747,6 +751,7 @@ private struct HomeSeal: View {
 /// 按鈕寫「繼續」，接著才跳系統的相機詢問（準則 3-31、12-19）
 struct ConsentView: View {
     @EnvironmentObject private var model: AppModel
+    @ObservedObject private var shop = Purchases.shared
     @State private var adult = false
     @State private var noGlasses = false
 
@@ -786,6 +791,7 @@ struct ConsentView: View {
                             .frame(minHeight: Theme.rowHeight)
                     }
                     .tint(Theme.accent)
+                    if Paywall.locksFull { cost }
                     Note("白天面向窗戶最好，不要背光。不用笑，自然放鬆。").padding(.horizontal, Theme.tight)
                 }
                 .padding(.horizontal, Theme.screenMargin)
@@ -803,5 +809,27 @@ struct ConsentView: View {
         }
         .background(Theme.canvas.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear { shop.loadPrice() }
+    }
+
+    /// 掃描前就講哪些免費、哪些要錢。價格還沒讀到就寫「要付費」
+    private var cost: some View {
+        Card {
+            CardBlock(divider: false) {
+                costLine("掃臉、看臉形和五官", "免費").font(.body.weight(.semibold))
+                costLine("運勢、三段、流年、其他古書說法", shop.price ?? "要付費")
+                Note("看完免費的再決定，一次付清。")
+            }
+        }
+    }
+
+    private func costLine(_ name: String, _ value: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Theme.item) {
+            Text(name).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: Theme.item)
+            Text(value).fontWeight(.semibold).fixedSize()
+        }
+        .foregroundStyle(Theme.ink)
+        .accessibilityElement(children: .combine)
     }
 }

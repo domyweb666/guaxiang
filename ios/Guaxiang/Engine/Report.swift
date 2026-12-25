@@ -35,7 +35,9 @@ struct Report {
     let santingOnEdge: Bool
     /// 十二件事裡看得到、古書有說法的那幾件（QC-0009）
     let fortunes: [PalaceResult]
-    /// 總覽和首頁那幾列。這三個建報告時算一次就好，畫面切分頁、按分段鈕都會讀
+    /// 範例報告：全部看得到，付錢前先看樣子
+    var isSample = false
+    /// 對上的每一條，含鎖住的。畫面用 shownHighlights。這三個建報告時算一次就好，畫面切分頁、按分段鈕都會讀
     private(set) var highlights: [Highlight] = []
 
     init(measurement m: Measurement, rules: Rules) {
@@ -64,6 +66,15 @@ struct Report {
 
     var officialTally: Tally { Tally(officials.map(\.status)) }
     var palaceTally: Tally { Tally(palaces.map(\.status)) }
+}
+
+extension Report {
+    /// 範例報告：固定的一組假數字
+    static func sample(_ rules: Rules) -> Report {
+        var r = Report(measurement: Sample.measurement(rulesVersion: rules.version), rules: rules)
+        r.isSample = true
+        return r
+    }
 }
 
 /// 總覽和首頁那幾列：哪件事、古書說的好處、在哪一區
@@ -172,6 +183,19 @@ extension Report {
         for r in others {
             if let good = r.good { out.append(Highlight(topic: "其他古書說法", good: good, section: .others)) }
         }
-        return out.filter { !$0.section.locked }
+        return out
+    }
+
+    /// 這一區現在鎖著嗎
+    func locks(_ section: ReportSection) -> Bool {
+        !isSample && !section.isFree && Paywall.locksFull
+    }
+
+    /// 有沒有任何一區鎖著。問古書用這個決定能拿哪些內容回答
+    var hasLocks: Bool { !isSample && Paywall.locksFull }
+
+    /// 首頁、封面能放出來的那幾列
+    var shownHighlights: [Highlight] {
+        hasLocks ? highlights.filter { !locks($0.section) } : highlights
     }
 }

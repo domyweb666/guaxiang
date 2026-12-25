@@ -1,0 +1,38 @@
+{
+  "identifier" : "7A2C41E6",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "150.0",
+      "familyShareable" : true,
+      "internalID" : "1000000001",
+      "localizations" : [
+        {
+          "description" : "運勢、三段、流年、其他古書說法，問古書再加 10 題",
+          "displayName" : "瓜相完整版",
+          "locale" : "zh_TW"
+        }
+      ],
+      "productID" : "org.domyweb.guaxiang.full",
+      "referenceName" : "瓜相完整版",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+    "_failTransactionsEnabled" : false,
+    "_locale" : "zh_TW",
+    "_storefront" : "TWN",
+    "_storeKitErrors" : [
+
+    ]
+  },
+  "subscriptionGroups" : [
+
+  ],
+  "version" : {
+    "major" : 3,
+    "minor" : 0
+  }
+}

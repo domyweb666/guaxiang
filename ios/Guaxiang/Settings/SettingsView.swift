@@ -14,9 +14,11 @@ extension VeggieConfig {
 }
 
 /// 設定頁。區塊順序照蔬菜家族固定順序（準則 3-3）：app 專屬 → 一般 → 資料 → 購買 → 支援 → 關於 → 頁尾。
-/// 只放現在能用的列（3-4）：沒有報告就不放匯出；StoreKit 還沒接就不放購買那一區。
+/// 只放現在能用的列（3-4）：沒有報告就不放匯出；收費開關（Paywall）沒開就不放購買那一區。
 struct SettingsView: View {
     @EnvironmentObject private var model: AppModel
+    @ObservedObject private var shop = Purchases.shared
+    @State private var restored: String?
     @Environment(\.dismiss) private var dismiss
     @AppStorage(Appearance.storageKey) private var appearance = Appearance.system.rawValue
     @AppStorage(VeggieHaptics.storageKey) private var haptics = true
@@ -113,17 +115,27 @@ struct SettingsView: View {
 
             if Paywall.enforced {
                 group(VeggieText.purchase) {
-                    Button {
-                        showPaywall = true
-                    } label: {
-                        VeggieRow(icon: "book.closed", title: "完整版", accessory: .push)
+                    if shop.full {
+                        VeggieRow(icon: "book.closed", title: "完整版", value: "已購買")
+                            .accessibilityElement(children: .combine)
+                        if AskClient.isReady, let left = Paywall.questionsLeft {
+                            divider
+                            VeggieRow(icon: "bubble.left.and.text.bubble.right", title: "問古書", value: "還能問 \(left) 題")
+                                .accessibilityElement(children: .combine)
+                        }
+                    } else {
+                        Button {
+                            showPaywall = true
+                        } label: {
+                            VeggieRow(icon: "book.closed", title: "完整版", value: shop.price, accessory: .push)
+                        }
                     }
                     divider
-                    Button {
-                        // 第 8 步接 StoreKit 時從這裡接（Store/Storage.swift 的 Paywall）
-                    } label: {
-                        VeggieRow(icon: "arrow.clockwise", title: VeggieText.restore)
+                    Button(action: restore) {
+                        VeggieRow(
+                            icon: "arrow.clockwise", title: VeggieText.restore, value: shop.busy ? "處理中" : nil)
                     }
+                    .disabled(shop.busy)
                 }
             }
 
@@ -206,9 +218,17 @@ struct SettingsView: View {
             }
             Button("先不用", role: .cancel) {}
         } message: {
-            Text("手機裡的報告、照片、簡介、問答紀錄和拿到的印章會全部刪掉，app 回到第一次打開的樣子。已經買的完整版不受影響。")
+            Text("手機裡的報告、照片、簡介、問答紀錄和拿到的印章會全部刪掉，app 回到第一次打開的樣子。已經買的完整版不受影響，問古書用掉的題數也不會重算。")
         }
         .sheet(isPresented: $showPaywall) { PaywallView() }
+        .alert(restored ?? "", isPresented: Binding(get: { restored != nil }, set: { if !$0 { restored = nil } })) {
+            Button("好", role: .cancel) {}
+        }
+        .onAppear { shop.loadPrice() }
+    }
+
+    private func restore() {
+        Task { restored = await shop.restore().message }
     }
 
     /// 更新提示掛在首頁：先離開設定（在報告裡就離開報告），等視窗真的收完再做。

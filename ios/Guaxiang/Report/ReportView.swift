@@ -20,19 +20,16 @@ enum ReportSection: String, Hashable, CaseIterable {
         }
     }
 
-    /// 沒買完整版也看得到的區。暫定「臉形和五官免費」（HANDOFF 8-1 的最低限），多米還沒定案（.vibe/代決清單.md）
+    /// 沒買完整版也看得到的區：臉形、五官、這次沒看的、標註圖（.vibe/代決清單.md）
     var isFree: Bool {
         switch self {
-        case .santing, .palaces, .others: return false
-        default: return true
+        case .santing, .palaces, .liunian, .others: return false
+        case .wuxing, .officials, .cannotSee, .diagram: return true
         }
     }
 
-    var locked: Bool { !isFree && !Paywall.canSeeFullReport }
-
-    /// 照片上要亮哪一區。鎖住的區不亮
+    /// 照片上要亮哪一區
     var mode: AnnotatedPhoto.Mode {
-        guard !locked else { return .overview }
         switch self {
         case .officials: return .officials
         case .santing: return .santing
@@ -47,6 +44,8 @@ struct ReportView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    /// 買了、退款了，照片上的標註跟著換
+    @ObservedObject private var shop = Purchases.shared
     /// 不播開卷：減少動態效果，或開著旁白（封面旁白碰不到，也就跳不過）
     private var still: Bool { reduceMotion || voiceOver }
     let report: Report
@@ -74,6 +73,9 @@ struct ReportView: View {
         // 指定了運勢、五官、三段、流年的哪一區：分段鈕先停在那一區
         if let openAt, ReportSection.onFacePage.contains(openAt) {
             _section = State(initialValue: openAt)
+        } else if report.locks(.palaces) {
+            // 沒買的先停在看得到內容的五官
+            _section = State(initialValue: .officials)
         }
     }
 
@@ -144,6 +146,7 @@ struct ReportView: View {
         pageOn = false
         windowUp = false
         pushed = false
+        shop.notice = nil
         AchievementBannerCenter.shared.release()
     }
 
@@ -191,13 +194,15 @@ struct ReportView: View {
 
     /// 上半部：這次掃的照片。範例、舊報告沒有照片時放線描臉，標註畫法一樣（多米 12/09）
     @ViewBuilder private func top(_ stage: Stage) -> some View {
-        let mode: AnnotatedPhoto.Mode = tab == .face ? section.mode : .overview
+        // 鎖住的區不亮，運勢鎖著也不標運勢看的位置
+        let mode: AnnotatedPhoto.Mode = tab == .face && !report.locks(section) ? section.mode : .overview
+        let palaces = report.locks(.palaces) ? [] : report.fortunes
         if model.isSample {
             AnnotatedPhoto(
-                photo: nil, mode: mode, palaces: report.fortunes, fill: stage.fill,
+                photo: nil, mode: mode, palaces: palaces, fill: stage.fill,
                 note: "範例：古書插圖風的示意臉，真的報告放你的照片")
         } else if let photo = model.photo {
-            AnnotatedPhoto(photo: photo, mode: mode, palaces: report.fortunes, fill: stage.fill)
+            AnnotatedPhoto(photo: photo, mode: mode, palaces: palaces, fill: stage.fill)
                 .overlay(alignment: .top) {
                     LinearGradient(
                         colors: [Theme.canvas.opacity(Theme.scrimOpacity), Theme.canvas.opacity(0)], startPoint: .top,
@@ -208,7 +213,7 @@ struct ReportView: View {
                 }
         } else {
             // 沒照片的說明句 AnnotatedPhoto 自己會放
-            AnnotatedPhoto(photo: nil, mode: mode, palaces: report.fortunes, fill: stage.fill)
+            AnnotatedPhoto(photo: nil, mode: mode, palaces: palaces, fill: stage.fill)
         }
     }
 

@@ -9,6 +9,8 @@ import SwiftUI
 /// 多了「流年」一區：今年和接下來十年走到臉上哪裡（多米：要有流年未來等等命運）。
 struct FacePage: View {
     @EnvironmentObject private var model: AppModel
+    @ObservedObject private var shop = Purchases.shared
+    @State private var showPaywall = false
     let report: Report
     /// 現在看哪一區，照片跟著亮
     @Binding var section: ReportSection
@@ -17,12 +19,15 @@ struct FacePage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.group) {
+            PurchaseNotice()
             Picker("面相分區", selection: $section) {
-                ForEach(ReportSection.onFacePage, id: \.self) { Text($0.title).tag($0) }
+                ForEach(ReportSection.onFacePage, id: \.self) { segment($0).tag($0) }
             }
             .pickerStyle(.segmented)
-            if section.locked {
-                LockedSection(section: section)
+            // 系統的分段鈕換不掉單一格的圖，買完要整條重建，鎖才會拿掉
+            .id(report.hasLocks)
+            if report.locks(section) {
+                LockedSection(section: section, report: report) { showPaywall = true }
             } else {
                 switch section {
                 case .officials: officials
@@ -32,12 +37,22 @@ struct FacePage: View {
                 }
             }
         }
+        .sheet(isPresented: $showPaywall) { PaywallView() }
         // 成就「翻遍」：自己的報告三區都看過
         .onChange(of: section, initial: true) { _, s in
-            if !model.isSample, !s.locked { Achievements.mark(AchievementCatalog.Counter.sections, s.rawValue) }
+            if !model.isSample, !report.locks(s) { Achievements.mark(AchievementCatalog.Counter.sections, s.rawValue) }
             if s == .liunian { reloadProfile() }
         }
         .onAppear(perform: reloadProfile)
+    }
+
+    /// 分段鈕的一格。鎖著的在名稱旁邊加一把小鎖
+    @ViewBuilder private func segment(_ s: ReportSection) -> some View {
+        if report.locks(s) {
+            Image(uiImage: LockedSegment.image(s.title)).accessibilityLabel("\(s.title)，在完整版裡")
+        } else {
+            Text(s.title)
+        }
     }
 
     /// 一句話後面跟著古書原文的小圓鈕

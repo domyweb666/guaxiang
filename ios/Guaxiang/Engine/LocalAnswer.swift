@@ -7,11 +7,23 @@ import Foundation
 enum LocalAnswer {
     /// 這一題能不能直接從報告回答。流年要知道幾歲
     static func covers(_ question: String, report: Report, hasAge: Bool) -> Bool {
+        if isLocked(question, report: report) { return true }
         if question == AskSuggestions.liunian { return hasAge }
         if let host = report.wuxing?.host, question == AskSuggestions.host(host) { return true }
         return [AskSuggestions.guan, AskSuggestions.santing, AskSuggestions.unseen].contains(question)
             || palaceTopics(for: question) != nil
     }
+
+    /// 這一題的答案在完整版裡，而且還沒買。臉上看不到的（感情、工作……）和這次沒看的，買了也沒有，不算
+    static func isLocked(_ question: String, report: Report) -> Bool {
+        guard report.hasLocks else { return false }
+        if question == AskSuggestions.liunian { return true }
+        if question == AskSuggestions.santing { return report.segments != nil }
+        guard let topics = palaceTopics(for: question) else { return false }
+        return report.palaces.contains { $0.status != .unjudged && topics.contains($0.palace.topic) }
+    }
+
+    static let lockedLine = "這部分在完整版裡。"
 
     /// 起手題對到十二件事的哪幾件（rules.json 的 topic）
     static func palaceTopics(for question: String) -> [String]? {
@@ -28,6 +40,9 @@ enum LocalAnswer {
     ) -> AskReply? {
         let cite: (String) -> String = { key in
             pack.first(where: { $0.key == key }).map { "［\($0.id)］" } ?? ""
+        }
+        if isLocked(question, report: report) {
+            return AskReply(kind: .answer, answer: lockedLine + cite(Pack.lockedKey))
         }
         var lines: [String] = []
 

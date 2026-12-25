@@ -6,6 +6,8 @@
         @EnvironmentObject private var model: AppModel
         @Environment(\.dismiss) private var dismiss
         @State private var key = ""
+        @State private var paywall = Paywall.enforced
+        @State private var asked = Paywall.questionsAsked
         @State private var bridge = ClaudeBridge.current
         @State private var address = ""
         @State private var scanning = false
@@ -23,6 +25,24 @@
                         Button("開範例報告") {
                             model.openSample()
                             dismiss()
+                        }
+                        .buttonStyle(.ghost)
+                    }
+                }
+
+                SectionTitle("收費測試")
+                Card {
+                    CardBlock(divider: false) {
+                        Toggle("打開收費", isOn: $paywall)
+                            .tint(Theme.accent)
+                            .onChange(of: paywall) { _, on in
+                                UserDefaults.standard.set(on, forKey: Storage.Keys.paywallTest)
+                                Purchases.shared.objectWillChange.send()
+                            }
+                        Note("打開之後，運勢、三段、流年、其他古書說法會鎖住，可以走一遍購買。TestFlight 上買不會真的扣錢。")
+                        Button("問過的題數歸零（現在 \(asked) 題）") {
+                            QuestionCount.set(0)
+                            asked = 0
                         }
                         .buttonStyle(.ghost)
                     }

@@ -58,7 +58,7 @@ final class AskChat: ObservableObject {
         guard !busy else { return false }
         let profile = (storage.load(Profile.self, from: .profile) ?? Profile()).forAsk()
         guard LocalAnswer.covers(text, report: report, hasAge: profile.age != nil) else { return false }
-        let pack = Pack.build(report, profile: profile)
+        let pack = Pack.build(report, profile: profile, locked: report.hasLocks)
         let year = Calendar(identifier: .gregorian).component(.year, from: Date())
         guard let reply = LocalAnswer.reply(text, report: report, pack: pack, age: profile.age, year: year) else {
             return false
@@ -102,7 +102,7 @@ final class AskChat: ObservableObject {
         }
         // 每一題都重讀簡介：可能剛在設定裡改過
         let profile = (storage.load(Profile.self, from: .profile) ?? Profile()).forAsk()
-        let pack = Pack.build(report, profile: profile)
+        let pack = Pack.build(report, profile: profile, locked: report.hasLocks)
         entries[i].pack = pack
         save()
         let question = entries[i].q
@@ -130,7 +130,8 @@ final class AskChat: ObservableObject {
         if let reply {
             entries[i].kind = reply.kind
             entries[i].a = reply.answer
-            Paywall.noteAsked()
+            // 只回「這部分在完整版裡」的不算一題
+            if !entries[i].onlyLocked { Paywall.noteAsked() }
         } else {
             entries[i].error = error
         }

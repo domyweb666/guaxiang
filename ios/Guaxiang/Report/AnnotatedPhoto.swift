@@ -136,7 +136,7 @@ struct AnnotatedPhoto: View {
 
     /// 總覽跟範例線描臉一樣標運勢；運勢鎖住、或一件都沒看，就標五官
     private var palacesInOverview: Bool {
-        !ReportSection.palaces.locked && !labeledPalaces.isEmpty
+        !labeledPalaces.isEmpty
     }
 
     private var zonesOn: Bool { mode == .overview || mode == .santing }

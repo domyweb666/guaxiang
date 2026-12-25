@@ -63,12 +63,12 @@ final class Storage {
         try? FileManager.default.removeItem(at: url(file))
     }
 
-    /// 「清除所有資料」：報告、照片、簡介、問答紀錄、同意紀錄、開發用的金鑰和電腦連線，全部刪掉
+    /// 「清除所有資料」：報告、照片、簡介、問答紀錄、同意紀錄、開發用的金鑰和電腦連線，全部刪掉。
+    /// 買了沒、問過幾題不清：題數是總數，清掉就等於可以一直免費問
     func eraseAll() {
         finishPhotoWrites()
         File.allCases.forEach(remove)
         UserDefaults.standard.removeObject(forKey: Keys.aiConsent)
-        UserDefaults.standard.removeObject(forKey: Keys.questionsAsked)
         UserDefaults.standard.removeObject(forKey: Keys.openingPending)
         Keychain.delete(Keys.devAPIKey)
         Keychain.delete(Keys.devBridge)
@@ -77,6 +77,10 @@ final class Storage {
     enum Keys {
         static let aiConsent = "ai.consent"
         static let questionsAsked = "ask.count"
+        /// 上次問 Apple 的結果：買了完整版沒有
+        static let fullVersion = "full.version"
+        /// 開發工具裡的收費測試開關
+        static let paywallTest = "paywall.test"
         /// 掃完還沒開過卷的那一份報告（OpeningLog）
         static let openingPending = "report.opening"
         static let devAPIKey = "dev.anthropic.key"
@@ -107,6 +111,12 @@ struct ChatEntry: Codable, Identifiable, Equatable {
     var reply: AskReply? {
         if let kind { return AskReply(kind: kind, answer: a) }
         return a.isEmpty ? nil : AskReply(kind: .answer, answer: a)
+    }
+
+    /// 回答只講到「這部分在完整版裡」：不算題數，下面放購買鈕
+    var onlyLocked: Bool {
+        guard let reply, let id = pack.first(where: { $0.key == Pack.lockedKey })?.id else { return false }
+        return AskReply.citeOrder(reply.pieces(validIDs: Set(pack.map(\.id)))) == [id]
     }
 
     /// 送出去了、還沒回來
@@ -156,53 +166,5 @@ enum Keychain {
             kSecAttrAccount as String: key
         ]
         SecItemDelete(query as CFDictionary)
-    }
-}
-
-/// 收費骨架（HANDOFF 第八節，2026-11-21 多米選「照建議先放骨架」）：
-/// 買斷解鎖完整報告、含 10 題問古書，之後題包加購。
-/// 沒付費的人只能問 5 題（多米 2026-11-26 定）。這 5 題是總數，不是每天；買了再加 10 題。
-/// 價格還沒定、StoreKit 還沒接，所以現在 enforced 是 false，全部功能開著；第 8 步接 StoreKit 時從這裡接。
-enum Paywall {
-    static let fullReportProductID = "org.domyweb.guaxiang.full"
-    static let questionPackProductID = "org.domyweb.guaxiang.questions10"
-    static let freeQuestions = 5
-    static let includedQuestions = 10
-    static let enforced = false
-
-    /// 買了完整版沒有。第 8 步接 StoreKit 時改成讀購買紀錄
-    static var purchased: Bool { false }
-
-    static var questionsAsked: Int {
-        UserDefaults.standard.integer(forKey: Storage.Keys.questionsAsked)
-    }
-
-    /// 總共能問幾題：免費 5 題，買了完整版再加 10 題
-    static func allowance(purchased: Bool) -> Int {
-        freeQuestions + (purchased ? includedQuestions : 0)
-    }
-
-    /// 還剩幾題，不會小於 0
-    static func left(asked: Int, purchased: Bool) -> Int {
-        max(0, allowance(purchased: purchased) - asked)
-    }
-
-    /// 還能問幾題。nil 表示現在不限
-    static var questionsLeft: Int? {
-        enforced ? left(asked: questionsAsked, purchased: purchased) : nil
-    }
-
-    /// 題數用完時聊天裡顯示的那句。沒買的指向完整版，不寫價格
-    static var outOfQuestions: String {
-        purchased
-            ? "這份報告附的題數用完了。"
-            : "免費的 \(freeQuestions) 題問完了。買完整版可以再問 \(includedQuestions) 題。"
-    }
-
-    static var canSeeFullReport: Bool { true }
-
-    static func noteAsked() {
-        UserDefaults.standard.set(questionsAsked + 1, forKey: Storage.Keys.questionsAsked)
-        Achievements.count(AchievementCatalog.Counter.questions)
     }
 }

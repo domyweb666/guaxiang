@@ -206,7 +206,7 @@ extension Evidence {
     /// 「這次沒看到的東西」「五官怎麼算」這兩條是報告自己的說明，寫「你的報告」
     var cardSource: String {
         if let bookSource { return bookSource }
-        return key == "cannot" || key == "guan" ? "你的報告" : "你的量測"
+        return ["cannot", "guan", Pack.lockedKey].contains(key) ? "你的報告" : "你的量測"
     }
 
     /// 出處小卡的第二行，短短的：拿掉括號裡的術語；有「・」的拿掉冒號後面的判讀，沒有的冒號換成「・」。
@@ -245,7 +245,11 @@ enum AskSuggestions {
         "我是\(host)形人是什麼意思？"
     }
 
-    static func list(host: String?, hasAge: Bool, hasSanting: Bool, topics: [String]) -> [String] {
+    /// allows：這一題能不能放。沒買完整版時，答案鎖著的那幾題不放
+    static func list(
+        host: String?, hasAge: Bool, hasSanting: Bool, topics: [String],
+        allows: (String) -> Bool = { _ in true }
+    ) -> [String] {
         var all: [String] = []
         for topic in topics {
             if all.count < 2, let question = byTopic[topic] { all.append(question) }
@@ -258,14 +262,14 @@ enum AskSuggestions {
         all.append("感情方面古書怎麼說？")
         all.append(unseen)
         var unique: [String] = []
-        for question in all where !unique.contains(question) { unique.append(question) }
+        for question in all where !unique.contains(question) && allows(question) { unique.append(question) }
         return Array(unique.prefix(4))
     }
 
     static func list(report: Report, profile: Profile) -> [String] {
         list(
             host: report.wuxing?.host, hasAge: profile.currentAge() != nil, hasSanting: report.segments != nil,
-            topics: profile.topics)
+            topics: profile.topics, allows: { !LocalAnswer.isLocked($0, report: report) })
     }
 
     // MARK: 追問
@@ -280,7 +284,7 @@ enum AskSuggestions {
     /// 不讓 AI 產生、不另外編題目；已經問過的不再出現；挑不到就是空的，畫面照舊放起手題
     static func followUps(
         cited keys: [String], host: String?, hasAge: Bool, hasSanting: Bool, palaceTopics topics: [String: String],
-        asked: [String], limit: Int = 3
+        asked: [String], limit: Int = 3, allows: (String) -> Bool = { _ in true }
     ) -> [String] {
         var out: [String] = []
         let add: (String) -> Void = { question in
@@ -303,7 +307,7 @@ enum AskSuggestions {
                 }
             }
         }
-        return Array(out.prefix(limit))
+        return Array(out.filter(allows).prefix(limit))
     }
 
     static func followUps(cited keys: [String], report: Report, profile: Profile, asked: [String]) -> [String] {
@@ -311,7 +315,8 @@ enum AskSuggestions {
         for x in report.palaces { topics["gong-" + x.palace.id] = x.palace.topic }
         return followUps(
             cited: keys, host: report.wuxing?.host, hasAge: profile.currentAge() != nil,
-            hasSanting: report.segments != nil, palaceTopics: topics, asked: asked)
+            hasSanting: report.segments != nil, palaceTopics: topics, asked: asked,
+            allows: { !LocalAnswer.isLocked($0, report: report) })
     }
 }
 

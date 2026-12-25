@@ -14,7 +14,12 @@ enum Pack {
     /// 實驗項目的附註，跟網頁版同一句
     static let experimentalNote = "這是實驗項目，深度還量不準，只當參考。"
 
-    static func build(_ report: Report, profile: Profile?) -> [Evidence] {
+    /// 完整版那一條的 key。只引用這一條的回答不算題數，下面放購買鈕
+    static let lockedKey = "locked"
+
+    /// locked：沒買完整版。運勢、三段、流年、其他古書說法的結果都不放進去，換成一條「在完整版裡」。
+    /// 沒放進去的東西送不出去，AI 也就說不出來
+    static func build(_ report: Report, profile: Profile?, locked: Bool = false) -> [Evidence] {
         let rules = report.rules
         let W = rules.wuxing
         let F = report.measurement.F
@@ -67,7 +72,9 @@ enum Pack {
             add("五官・\(o.plain)（\(o.name)）：\(verdict)", text, o.id)
         }
 
-        if let segments = report.segments, let st = report.santingRule {
+        if locked, report.segments != nil {
+            // 三段在完整版。沒拉髮際線的是真的沒看，照舊寫沒看
+        } else if let segments = report.segments, let st = report.santingRule {
             let santing = report.santingOnEdge ? "在交界上，不下結論" : st.id == "santing-equal" ? "差不多長" : "長短不一"
             let parts = segments.map { "\($0.k)（\($0.part)，管\($0.life)）是平均的 \(fixed($0.v, 2)) 倍" }
             add(
@@ -79,7 +86,7 @@ enum Pack {
             add("臉的三段（三停）：沒看", "沒有拉髮際線，量不到臉的上段。", "santing")
         }
 
-        for r in report.others {
+        for r in report.others where !locked {
             var text = r.baihua
             if let yuanwen = r.yuanwen, !yuanwen.isEmpty { text += "\n古書：" + yuanwen }
             text += "\n" + r.terms
@@ -89,7 +96,8 @@ enum Pack {
             add(r.headline ?? r.part, text, r.id)
         }
 
-        for x in report.palaces {
+        // 臉上看不到的（感情、工作……）和這次沒看的，買了也沒有，照舊寫沒看
+        for x in report.palaces where !locked || x.status == .unjudged {
             let g = x.palace
             let verdict: String
             switch x.status {
@@ -106,6 +114,19 @@ enum Pack {
             if let note = g.note, !note.isEmpty { text += "\n" + note }
             if let source = g.source, !source.isEmpty { text += "\n出處：" + source }
             add("十二件事（十二宮）・\(g.topic)（\(g.name)）：\(verdict)", text, "gong-" + g.id)
+        }
+
+        if locked {
+            let topics = report.fortunes.filter { $0.status != .unjudged }.map(\.palace.topic)
+            var parts = topics.isEmpty ? [] : ["運勢（" + topics.joined(separator: "、") + "）"]
+            if report.segments != nil { parts.append("臉的三段") }
+            parts += ["流年", "其他古書說法"]
+            add(
+                "完整版裡的內容",
+                parts.joined(separator: "、") + "在完整版裡，這裡沒有附上結果。\n"
+                    + "問到這幾項，只能回答「這部分在完整版裡」，不能說相符、不同，也不能說沒看。",
+                lockedKey)
+            return pack
         }
 
         if let ln = Judge(rules: rules).liunian(age: profile?.age) {

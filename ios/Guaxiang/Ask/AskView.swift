@@ -13,6 +13,10 @@ struct AskView: View {
     private let active: Bool
 
     @StateObject private var chat: AskChat
+    @ObservedObject private var shop = Purchases.shared
+    @State private var showPaywall = false
+    /// 題數問完還按送出：捲到下面那張卡
+    @State private var nudge = 0
     @AppStorage(Storage.Keys.aiConsent) private var consent = false
     @State private var profile = Profile()
     @State private var question = ""
@@ -112,6 +116,8 @@ struct AskView: View {
                     }
                 }
             }
+            .background(Color.clear.sheet(isPresented: $showPaywall) { PaywallView() })
+            .onChange(of: shop.full) { refreshChips() }
             .onAppear(perform: reloadProfile)
             .onAppear {
                 if let initialQuestion, question.isEmpty, chat.entries.isEmpty { question = initialQuestion }
@@ -133,6 +139,7 @@ struct AskView: View {
                             VStack(alignment: .leading, spacing: Theme.section) {
                                 disclaimer
                                 ForEach(chat.entries) { row($0) }
+                                if Paywall.outOfFree { outOfFree }
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.vertical, Theme.group)
@@ -154,6 +161,7 @@ struct AskView: View {
                 .onAppear { toBottom(proxy, animated: false) }
                 // 自己剛送出：一定捲到最新
                 .onChange(of: chat.entries.count) { toBottom(proxy) }
+                .onChange(of: nudge) { toBottom(proxy) }
                 // 回答來了：還在看最新的才跟著捲，往上翻舊的不拉回來
                 .onChange(of: chat.busy) { _, busy in
                     guard !busy else { return }
@@ -192,6 +200,7 @@ struct AskView: View {
                     .foregroundStyle(Theme.secondary)
             }
             .multilineTextAlignment(.center)
+            if Paywall.outOfFree { outOfFree }
             abilities
             disclaimer
             if !ready { notReady }
@@ -205,7 +214,7 @@ struct AskView: View {
         Card {
             CardBlock(divider: false) {
                 Text("可以這樣用").font(.headline)
-                ForEach(AskAbility.can, id: \.self) { line in bullet(line) }
+                ForEach(report.hasLocks ? AskAbility.canFree : AskAbility.can, id: \.self) { line in bullet(line) }
             }
             CardBlock {
                 Text("這些不回答").font(.headline)
@@ -215,6 +224,23 @@ struct AskView: View {
                 Note(AskAbility.quick)
             }
         }
+    }
+
+    /// 免費的題數問完了：講清楚買了有幾題，現成的小籤照樣能點
+    private var outOfFree: some View {
+        Card {
+            CardBlock(divider: false) {
+                Text("免費的 \(Paywall.freeQuestions) 題問完了").font(.headline)
+                Text("買完整版可以再問 \(Paywall.includedQuestions) 題。下面這幾題直接從報告回答，不算題數，還可以點。")
+                    .fixedSize(horizontal: false, vertical: true)
+                PaywallButton { openPaywall() }.padding(.top, Theme.tight)
+            }
+        }
+    }
+
+    private func openPaywall() {
+        typing = false
+        showPaywall = true
     }
 
     private func bullet(_ text: String) -> some View {
@@ -253,7 +279,9 @@ struct AskView: View {
         ChatRow(
             entry: entry,
             busy: chat.busy,
-            hasAge: profile.currentAge() != nil,
+            // 流年鎖著的時候填了生日也看不到，不叫人去填
+            hasAge: profile.currentAge() != nil || report.hasLocks,
+            sells: report.hasLocks && entry.onlyLocked,
             showEvidence: { found, number in
                 typing = false
                 sheet = .evidence(found, number)
@@ -262,7 +290,8 @@ struct AskView: View {
                 typing = false
                 sheet = .profile
             },
-            retry: { retry(entry.id) }
+            retry: { retry(entry.id) },
+            openPaywall: openPaywall
         )
         .equatable()
     }
@@ -391,6 +420,13 @@ struct AskView: View {
 
     /// 第一次要先同意。還沒開通的直接送，會在原地寫原因，不用先問同意
     private func start(_ next: Pending) {
+        if Paywall.outOfFree {
+            // 沒題數了：打的字留著，帶去看下面那張卡
+            if case .ask(let text) = next { question = text }
+            nudge += 1
+            AccessibilityNotification.Announcement(Paywall.outOfQuestions).post()
+            return
+        }
         if AskClient.isReady, !consent {
             pending = next
             sheet = .consent
@@ -445,6 +481,12 @@ enum AskAbility {
         "把兩項放在一起問，例如五官和三段",
         "填了生日，問今年和接下來幾年走到臉上哪裡"
     ]
+    /// 沒買完整版時，三段、流年那兩句換掉
+    static let canFree = [
+        "報告裡哪一句看不懂，叫它用白話再講一次",
+        "問臉形、五官的古書原文怎麼寫、出自哪本書",
+        "把兩項放在一起問，例如臉形和五官"
+    ]
     static let cannot = [
         "身體、壽命、意外",
         "哪一天適合做什麼",
@@ -465,12 +507,15 @@ private struct ChatRow: View, Equatable {
     let entry: ChatEntry
     let busy: Bool
     let hasAge: Bool
+    /// 回答在完整版裡，下面放購買鈕
+    let sells: Bool
     let showEvidence: (Evidence, Int) -> Void
     let fillBirthday: () -> Void
     let retry: () -> Void
+    let openPaywall: () -> Void
 
     static func == (a: ChatRow, b: ChatRow) -> Bool {
-        a.entry == b.entry && a.busy == b.busy && a.hasAge == b.hasAge
+        a.entry == b.entry && a.busy == b.busy && a.hasAge == b.hasAge && a.sells == b.sells
     }
 
     var body: some View {
@@ -537,6 +582,7 @@ private struct ChatRow: View, Equatable {
                     }
                 }
             }
+            if sells { PaywallButton(open: openPaywall) }
             if entry.local == true { Note(AskAbility.localNote) }
             if needsBirthday(reply) {
                 Button("去填生日", action: fillBirthday).buttonStyle(.ghost)
