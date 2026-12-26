@@ -1,4 +1,5 @@
-// 瓜相：問古書的提示詞和回答檢查。網頁、中繼站（worker）、電腦轉接（ios/tools/claude-bridge）、評測共用這一份。
+// 瓜相：問古書的提示詞和回答檢查。網頁、電腦轉接（ios/tools/claude-bridge）、評測共用這一份。
+// 正式版不讀這一份：用的是 app-servers repo 的 apps/guaxiang-ask/src/prompt.ts，改了要兩邊一起改。
 // Swift 那邊是 ios/Guaxiang/Engine/Prompt.swift 和 AskReply.swift，兩邊要一樣：改了這裡就跑
 //   node ios/tools/make-fixtures.mjs  和  node ios/tools/check-prompt.mjs
 
@@ -143,7 +144,7 @@ export function sanitizeReply(reply, validIDs) {
   return { kind: reply.kind, answer: "" };
 }
 
-// 中繼站、電腦轉接收到的東西對不對。對就回 null，不對就回一句原因
+// 電腦轉接收到的東西對不對。對就回 null，不對就回一句原因
 export function checkBody(body) {
   const { pack, profile, question } = body || {};
   if (!Array.isArray(pack) || !pack.length || !pack.every(e => e && typeof e.id === "string") || typeof question !== "string" || !question.trim()) return "缺少依據或問題";

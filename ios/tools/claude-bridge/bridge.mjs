@@ -1,5 +1,5 @@
 // 開發測試用：讓 iPhone 上的瓜相，透過這台電腦登入的 Claude CLI 回答「問古書」。
-// 協定跟 worker 一樣：POST /ask?t=密碼，body {pack, profile, question, history}，回 {kind, answer}。
+// 協定：POST /ask?t=密碼，body {pack, profile, question, history}，回 {kind, answer}。
 // 提示詞和回答檢查用 repo 根目錄的 prompt.js。做法改寫自蘿蔔旅行的 claude-bridge。正式版不走這條。
 import crypto from "node:crypto";
 import http from "node:http";

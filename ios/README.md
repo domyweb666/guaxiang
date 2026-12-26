@@ -12,7 +12,7 @@ SwiftUI 原生。這台 Windows 不能編 Swift，推上 GitHub 後由 Actions �
 | `Guaxiang/Engine/` | 判讀引擎：特徵公式、中位數、規則比對、依據清單、提示詞。只用 Foundation，逐行照網頁版 |
 | `Guaxiang/Scan/` | ARKit 掃描、把關、Vision 找眉毛眼睛嘴唇、髮際線 |
 | `Guaxiang/Report/` | 報告畫面 |
-| `Guaxiang/Ask/` | 問古書 |
+| `Guaxiang/Ask/` | 問古書。伺服器不在這個 repo，在 app-servers 的 `apps/guaxiang-ask` |
 | `Guaxiang/Settings/` | 設定頁（VeggieKit）和開發工具 |
 | `Guaxiang/UpdateNotice/` | 更新提示：App Store 有新版本時提醒、更新後顯示新功能。規則在裡面的 README |
 | `Guaxiang/App/WhatsNew.swift` | 各版的新功能文字，每次發版在最上面加一段 |
@@ -28,7 +28,7 @@ SwiftUI 原生。這台 Windows 不能編 Swift，推上 GitHub 後由 Actions �
 | 改了什麼 | 要做什麼 |
 |---|---|
 | `rules.json`、`index.html` 的算法 | `node ios/tools/make-fixtures.mjs`，重產標準答案 |
-| `prompt.js` | 把 `Guaxiang/Engine/Prompt.swift` 改成一樣（寫死的句子在 `AskReply.swift`），跑 `node ios/tools/check-prompt.mjs` 和上面那一行，再跑 `node ios/tools/ask-eval/run.mjs` |
+| `prompt.js` | 正式版用的是 app-servers 的 `apps/guaxiang-ask/src/prompt.ts`，那一份也要改。再把 `Guaxiang/Engine/Prompt.swift` 改成一樣（寫死的句子在 `AskReply.swift`），跑 `node ios/tools/check-prompt.mjs` 和上面那一行，再跑 `node ios/tools/ask-eval/run.mjs` |
 | 要發新版 | 升 `project.yml` 的 `MARKETING_VERSION`；想讓使用者更新後看到新功能，在 `Guaxiang/App/WhatsNew.swift` 加這一版 |
 | 圖示 | `python ios/tools/make-icons.py` |
 | 任何 Swift | commit、推功能分支，看 Actions 的 iOS CI |
@@ -45,7 +45,7 @@ SwiftUI 原生。這台 Windows 不能編 Swift，推上 GitHub 後由 Actions �
 | 4 | 量測＋規則判讀 | 判讀引擎跟網頁版逐項一致（有測試）。2026-11-25 多「在交界上」這一種（代決 93–102）。2026-11-24 起量得到，門檻還沒校準 |
 | 5 | 報告畫面 | 2026-11-22 照準則改版：總覽＋一區一頁、朱印古書配色（畫板 https://claude.ai/artifact/9vk3MZVLe7Bdo2kbpuftfU）。首頁就能開範例報告。2026-11-24 改成照片滿版＋下方懸浮視窗（QC-0006 第 3 筆，多米選 A），iOS 26.4 模擬器驗過手勢、深色、最大字級、375 寬，**沒在真機看過**，iOS 17／18 也沒跑過。2026-11-25 全部改白話、小圓鈕看原文、拉條一拉就換高度，判讀樣式多米選 B 刻度尺（https://claude.ai/artifact/7bAdzHdrLf8D8AnwdsxB2X），模擬器看過 |
 | 6 | 深度特徵 | 公式照搬、標實驗，還沒校準 |
-| 7 | 問古書 | 2026-11-24 改成單純對話；防跑題四層、評測 72／74（`tools/ask-eval/report.md`）。內部測試走電腦的 Claude CLI（`tools/claude-bridge`）。中繼站還沒部署。畫面在 iOS 26.4 模擬器用假的轉接端驗過，**手機實連還沒試** |
+| 7 | 問古書 | 2026-11-24 改成單純對話；防跑題四層、評測 72／74（`tools/ask-eval/report.md`）。內部測試走電腦的 Claude CLI（`tools/claude-bridge`）。正式版走 app-servers repo 的 `guaxiang-ask`（`https://guaxiang-ask.domyweb.org`，`Guaxiang/Ask/AskServer.swift`），要真機才有 App Attest，**真機還沒問過**。畫面在 iOS 26.4 模擬器用假的轉接端驗過，**手機實連還沒試** |
 | 8 | 付費 | 只有骨架（`Store/Storage.swift` 的 `Paywall`） |
 | 9 | 上架準備 | 還沒開始 |
 

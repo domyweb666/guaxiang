@@ -223,7 +223,7 @@ import { FaceLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@m
 const WASM = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wasm";
 const MODEL = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
 const NEED = 30;
-const ASK_ENDPOINT = ""; // 中繼站網址，部署 worker 後填這裡，例如 https://guaxiang-ask.xxx.workers.dev
+const ASK_ENDPOINT = ""; // 留空。app 用的伺服器 guaxiang-ask.domyweb.org 只收手機 app 的請求（要 App Attest），網頁接不上
 const DEBUG = new URLSearchParams(location.search).has("debug");
 const TESTMODE = new URLSearchParams(location.search).has("test"); // 開發用：略過表情檢查
 
