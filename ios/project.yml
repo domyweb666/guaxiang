@@ -45,7 +45,7 @@ targets:
         UILaunchScreen: {}
         # iPhone Pro 的螢幕能到 120Hz，沒開這個動畫會被鎖在 60
         CADisableMinimumFrameDurationOnPhone: true
-        # 題包是用掉就沒了的商品：開了這個，iOS 18 以後才列得出買過的題包，換手機時可以再送給中繼站對帳
+        # 題包是用掉就沒了的商品：開了這個，iOS 18 以後才列得出買過的題包，換手機時可以再送給伺服器對帳
         SKIncludeConsumableInAppPurchaseHistory: true
         # 相機用途要寫具體（HANDOFF 第九節）。
         # 「開發工具裡…」那一句和下面兩項是 DEVTOOLS 專用（連電腦的 Claude CLI），上架前跟 DEVTOOLS 一起拿掉

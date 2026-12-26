@@ -64,26 +64,34 @@ final class Storage {
     }
 
     /// 「清除所有資料」：報告、照片、簡介、問答紀錄、同意紀錄、開發用的金鑰和電腦連線，全部刪掉。
-    /// 買了沒、問過幾題不清：題數是總數，清掉就等於可以一直免費問
+    /// 買了沒、問過幾題、伺服器認這支手機的編號不清：買的題數記在上面
     func eraseAll() {
         finishPhotoWrites()
         File.allCases.forEach(remove)
         UserDefaults.standard.removeObject(forKey: Keys.aiConsent)
+        UserDefaults.standard.removeObject(forKey: Keys.oldConsent)
         UserDefaults.standard.removeObject(forKey: Keys.openingPending)
         Keychain.delete(Keys.devAPIKey)
         Keychain.delete(Keys.devBridge)
     }
 
     enum Keys {
-        static let aiConsent = "ai.consent"
+        /// 同意把文字經過我們的伺服器傳給 Claude
+        static let aiConsent = "ai.consent.server"
+        /// 舊版的同意，說明頁沒講到伺服器，不能沿用
+        static let oldConsent = "ai.consent"
+        /// 隨機的帳號編號（AskAccount）
+        static let askAccount = "ask.account"
+        /// 在伺服器註冊過的 App Attest 金鑰編號（AskServer）
+        static let attestKey = "ask.attest.key"
         static let questionsAsked = "ask.count"
         /// 買過的題包（PackLedger）
         static let packs = "ask.packs"
-        /// 中繼站已經記到帳上的題包（PackAcks）
+        /// 伺服器已經記到帳上的題包（PackAcks）
         static let packsAcked = "ask.packs.acked"
-        /// 中繼站拒收的題包，已經記在別的帳號上（PackRejects）
+        /// 伺服器拒收的題包：退款了，或已經記在別人身上（PackRejects）
         static let packsRejected = "ask.packs.rejected"
-        /// 中繼站上次回的題數（QuotaStore）
+        /// 伺服器上次回的題數（QuotaStore）
         static let quota = "ask.quota"
         /// 上次問 Apple 的結果：買了完整版沒有
         static let fullVersion = "full.version"
@@ -114,6 +122,8 @@ struct ChatEntry: Codable, Identifiable, Equatable {
     var error: String?
     /// 常問的那幾題直接從報告回答的（沒有連網、不算題數）。舊版存的沒有這一格
     var local: Bool?
+    /// 送給伺服器的編號（AskTicket）。重試沿用。舊版存的沒有這一格
+    var request: String?
 
     /// 整理過、可以顯示的回答。還在等、沒問成的是 nil
     var reply: AskReply? {
@@ -143,7 +153,8 @@ struct ChatEntry: Codable, Identifiable, Equatable {
     }
 }
 
-/// 鑰匙圈：只給開發工具存自己貼的金鑰和電腦連線用。正式版走中繼站，app 裡沒有金鑰。
+/// 鑰匙圈：題數、題包、隨機的帳號編號，還有開發工具裡自己貼的金鑰和電腦連線。
+/// 正式版走伺服器，app 裡沒有 AI 的金鑰。
 enum Keychain {
     private static let service = "org.domyweb.guaxiang"
 

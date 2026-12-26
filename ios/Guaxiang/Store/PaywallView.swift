@@ -220,10 +220,13 @@ struct PaywallView: View {
 
     private func buy() {
         message = nil
+        // 手機本來就記著買過（伺服器說沒有才來的）：full 沒有變，上面的 onChange 不會收頁
+        let had = shop.full
         Task {
             let result = await shop.buy()
             // 買好了由上面的 onChange 收頁
             if result == .ok {
+                if had { dismiss() }
                 AccessibilityNotification.Announcement(Purchases.boughtNotice).post()
             } else {
                 say(result.message)

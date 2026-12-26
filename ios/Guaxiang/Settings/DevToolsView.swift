@@ -43,8 +43,9 @@
                         Button("問過的題數歸零（現在 \(asked) 題）") {
                             QuestionCount.set(0)
                             PackLedger.set([])
-                            // 中繼站回過的題數也清掉，不然畫面還是照它的
+                            // 伺服器回過的題數也清掉，不然畫面還是照它的。伺服器的帳清不到，下次對帳又會照它的
                             QuotaStore.set(nil)
+                            Paywall.denied = false
                             Purchases.shared.quotaChanged()
                             asked = 0
                         }
@@ -73,7 +74,7 @@
                 SectionTitle("問古書的金鑰")
                 Card {
                     CardBlock(divider: false) {
-                        Note("中繼站還沒架好之前，貼自己的 Anthropic 金鑰可以先試問答。金鑰只存在這支手機的鑰匙圈，直接從手機送出。")
+                        Note("伺服器用不了的時候（例如模擬器），貼自己的 Anthropic 金鑰可以試問答；iPhone 上會先走伺服器。金鑰只存在這支手機的鑰匙圈，直接從手機送出。")
                         if hasKey {
                             Text("已經存了一把金鑰")
                             Button("刪掉金鑰") {

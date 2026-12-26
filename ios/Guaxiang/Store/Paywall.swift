@@ -3,8 +3,8 @@ import Foundation
 /// 收費的規則（多米 2026-12-25 定案）：買斷一次付清 NT$150，含問古書 10 題；沒買不能問 AI；
 /// 題數用完另外買題包，一包 10 題。臉形、五官免費，運勢、三段、流年、其他古書說法在完整版。
 /// 現成的那幾題直接從報告回答，不連網、不算題數，沒買也能點。
-/// 題數的帳本在中繼站（用買斷那筆交易當帳號，重裝、換手機恢復購買後題數跟著回來）；
-/// 手機上也記一份，中繼站還沒回、連不上時先用。
+/// 題數的帳本在伺服器（記在買斷那筆交易上，重裝、換手機恢復購買後題數跟著回來）；
+/// 手機上也記一份，伺服器還沒回、連不上時先用。
 /// 買賣本身在 Purchases，這裡只回答「鎖不鎖、還剩幾題」。
 enum Paywall {
     static let fullReportProductID = "org.domyweb.guaxiang.full"
@@ -14,7 +14,7 @@ enum Paywall {
     static let packQuestions = 10
 
     /// 收費開關。false 是全部功能都開著，跟還沒接付款以前一樣。
-    /// App Store Connect 建好內購項目、中繼站架好之後改成 true，同時拿掉 project.yml 的 DEVTOOLS
+    /// App Store Connect 建好內購項目之後改成 true，同時拿掉 project.yml 的 DEVTOOLS
     /// （不然誰都能在開發工具裡關掉收費；ios/tools/release-check.mjs 會檢查）。
     static let live = false
 
@@ -38,6 +38,10 @@ enum Paywall {
 
     static var questionsAsked: Int { QuestionCount.value }
 
+    /// 伺服器說沒買或退款了（402 needs_purchase，或查回來總共 0 題），手機卻以為買了：題數照沒買算，
+    /// 帶去看完整版。只記在記憶體裡，重買、恢復、下次打開 app 都重新來過。報告鎖不鎖還是看 Apple 的
+    static var denied = false
+
     /// 總共能問幾題：完整版含 10 題，每買一包題包再加 10 題。沒買的是 0
     static func allowance(purchased: Bool, packs: Int = 0) -> Int {
         (purchased ? includedQuestions : 0) + max(0, packs) * packQuestions
@@ -48,11 +52,11 @@ enum Paywall {
         max(0, allowance(purchased: purchased, packs: packs) - asked)
     }
 
-    /// 還剩幾題，中繼站回過題數就以它為準；沒回過（quota 是 nil）照手機上記的算。
+    /// 還剩幾題，伺服器回過題數就以它為準；沒回過（quota 是 nil）照手機上記的算。
     /// - 沒買完整版、手上也沒有題包：一律照手機算，就是 0，舊的題數不能拿來問
-    /// - 剛買的題包（packs 裡有，中繼站還沒認帳）：先各加 10 題頂著，不會買了還是 0 題
-    /// - 認過帳（acked）之後中繼站又拿掉的（退款）：不再加
-    /// - 中繼站拒收的（rejected，已經記在別的帳號上）：不算題數
+    /// - 剛買的題包（packs 裡有，伺服器還沒認帳）：先各加 10 題頂著，不會買了還是 0 題
+    /// - 認過帳（acked）之後伺服器又拿掉的（退款）：不再加
+    /// - 伺服器拒收的（rejected，已經記在別的帳號上）：不算題數
     static func left(
         asked: Int, purchased: Bool, packs: Set<String>, acked: Set<String> = [], rejected: Set<String> = [],
         quota: Quota?
@@ -68,18 +72,19 @@ enum Paywall {
     /// 還能問幾題。nil 表示現在不限
     static var questionsLeft: Int? {
         guard enforced else { return nil }
+        if denied { return 0 }
         return left(
             asked: questionsAsked, purchased: purchased, packs: PackLedger.ids, acked: PackAcks.ids,
             rejected: PackRejects.ids, quota: QuotaStore.value)
     }
 
-    /// 一次最多送幾包題包的憑證
-    static let packSendLimit = 20
+    /// 一次最多送幾包題包的憑證，伺服器定的。多的由 PackSync 分幾次送
+    static let packSendLimit = 2
 
-    /// 這次要送哪幾包題包給中繼站，回傳交易編號，順序照 held。
-    /// - 沒退款的：中繼站帳上沒有的都送（booked 是 nil 表示還沒存過題數，全部送）。
-    ///   不看手機上記的「認過帳」，中繼站的帳掉了一包，下次會自己補回去
-    /// - 退款的：還沒跟 Apple 說收到的（open）、認過帳的、帳上還有的才送，讓中繼站也拿掉
+    /// 還要送哪幾包題包給伺服器，回傳交易編號，順序照 held。
+    /// - 沒退款的：伺服器帳上沒有的都送（booked 是 nil 表示還沒存過題數，全部送）。
+    ///   不看手機上記的「認過帳」，伺服器的帳掉了一包，下次會自己補回去
+    /// - 退款的：還沒跟 Apple 說收到的（open）、認過帳的、帳上還有的才送，讓伺服器也拿掉
     /// - 拒收過的不送
     static func packsDue(
         held: [String], revoked: Set<String> = [], open: Set<String> = [], acked: Set<String> = [],
@@ -95,14 +100,14 @@ enum Paywall {
                 due.append(id)
             }
         }
-        return Array(due.prefix(packSendLimit))
+        return due
     }
 
     /// 沒買完整版，不能自己打字問
-    static var needsFull: Bool { questionsLeft == 0 && !purchased }
+    static var needsFull: Bool { questionsLeft == 0 && (!purchased || denied) }
 
     /// 買了完整版，題數用完了，可以買題包
-    static var needsPack: Bool { questionsLeft == 0 && purchased }
+    static var needsPack: Bool { questionsLeft == 0 && purchased && !denied }
 
     /// 題數那個小標：「還能問 3 題」。沒買的寫在完整版裡。nil 表示現在不限
     static var questionsNote: String? {
@@ -112,20 +117,20 @@ enum Paywall {
 
     /// 不能問時聊天裡顯示的那句，不寫價格
     static var outOfQuestions: String {
-        purchased
+        purchased && !denied
             ? "題數用完了。再買 \(packQuestions) 題可以繼續問。"
             : "自己打字問在完整版裡，買了可以問 \(includedQuestions) 題。"
     }
 
-    /// 問成了一題。quota 是中繼站這次回的題數：有就照它記，手機不另外加一；
-    /// 沒有（連電腦、自己貼金鑰、中繼站還沒開始記帳）就手機自己加一
+    /// 問成了一題。quota 是伺服器這次回的題數：有就照它記，手機不另外加一；
+    /// 沒有（連電腦、自己貼金鑰、伺服器還沒開始記帳）就手機自己加一
     static func noteAsked(quota: Quota? = nil) {
         if let quota {
             accept(quota)
         } else if enforced {
             // 收費還沒開之前問的不算，免得一打開就沒題數
             QuestionCount.add()
-            // 存著中繼站上次回的題數：那一份也跟著少一題，不然畫面的題數會卡住不動
+            // 存著伺服器上次回的題數：那一份也跟著少一題，不然畫面的題數會卡住不動
             if var stored = QuotaStore.value {
                 stored.left = max(0, stored.left - 1)
                 stored.used += 1
@@ -135,8 +140,8 @@ enum Paywall {
         Achievements.count(AchievementCatalog.Counter.questions)
     }
 
-    /// 收下中繼站回的題數。手機上「問過幾題」跟著對齊，哪天連不上、退回手機自己算，兩邊才不會差太多。
-    /// 中繼站拒收的題包（已經記在別的帳號上）：從手機的帳拿掉、記進拒收清單，之後不算題數也不再送。
+    /// 收下伺服器回的題數。手機上「問過幾題」跟著對齊，哪天連不上、退回手機自己算，兩邊才不會差太多。
+    /// 伺服器拒收的題包（已經記在別的帳號上）：從手機的帳拿掉、記進拒收清單，之後不算題數也不再送。
     /// 那筆交易跟 Apple 說收到是 Purchases 的事
     static func accept(_ quota: Quota) {
         // 帳上有的就不算拒收
@@ -150,26 +155,32 @@ enum Paywall {
         var stored = quota
         stored.rejected = []
         QuotaStore.set(stored)
+        // 總共 0 題就是伺服器認不到完整版（沒買、退款），也沒有題包
+        denied = quota.allowance <= 0
         if QuestionCount.value != quota.used { QuestionCount.set(max(0, quota.used)) }
     }
 
-    /// 中繼站說題數用完了（402 out_of_questions）。照它說的記下來，畫面會出現「再買 10 題」那張卡。
-    /// 手機上多記的題包，中繼站這次看過了還是沒認，先拿掉，不然畫面會以為還有題數、一問又被擋；
-    /// 那筆還沒跟 Apple 說收到，下次打開 app 會再送一次
+    /// 伺服器說題數用完了（402 quota）。它不附題數，就照手上的把剩幾題記成 0，畫面會出現「再買 10 題」那張卡；
+    /// 之後 Purchases 會再查一次，以查回來的為準。
+    /// 手機上多記、伺服器還沒認的題包先拿掉，不然畫面會以為還有題數、一問又被擋；
+    /// 那筆還沒跟 Apple 說收到，下次對帳會再送
     static func ranOut(_ quota: Quota?) {
         var known =
             quota
             ?? QuotaStore.value
-            ?? Quota(left: 0, allowance: questionsAsked, used: questionsAsked, packs: PackLedger.ids.sorted())
-        // 沒附題數的話，至少把剩幾題記成 0
-        if quota == nil { known.left = 0 }
+            ?? Quota(left: 0, allowance: 0, used: 0, packs: PackLedger.ids.intersection(PackAcks.ids).sorted())
+        if quota == nil {
+            known.left = 0
+            known.allowance = max(known.allowance, questionsAsked, includedQuestions)
+            known.used = known.allowance
+        }
         accept(known)
         let kept = PackLedger.ids.intersection(known.packs)
         if kept != PackLedger.ids { PackLedger.set(kept) }
     }
 }
 
-/// 中繼站記的題數（worker/ 回的 quota，欄位名跟那邊一樣，不能改）
+/// 伺服器記的題數（/v1/left 和 /v1/ask 回的 quota，欄位名跟那邊一樣，不能改）
 struct Quota: Codable, Equatable {
     /// 還剩幾題
     var left: Int
@@ -179,7 +190,7 @@ struct Quota: Codable, Equatable {
     var used: Int
     /// 已經記在帳上的題包（Apple 那筆交易的編號）
     var packs: [String]
-    /// 這次送去、但已經記在別的帳號上的題包。中繼站沒回這一格、舊存檔沒有這一格，都是空的
+    /// 這次送去、但不能用的題包：退款了，或已經記在別人身上。/v1/ask 不回這一格、舊存檔沒有這一格，都是空的
     var rejected: [String]
 
     private enum CodingKeys: String, CodingKey {
@@ -218,14 +229,14 @@ struct Quota: Codable, Equatable {
         }
     }
 
-    /// 從中繼站的回應裡讀 quota。讀不到就是 nil（不知道）
+    /// 從伺服器的回應裡讀 quota。讀不到就是 nil（不知道）
     static func read(_ data: Data) -> Quota? {
         (try? JSONDecoder().decode(Envelope.self, from: data))?.quota
     }
 }
 
-/// 中繼站上次回的題數。跟問過幾題一樣，記憶體、一般設定、鑰匙圈各一份。
-/// 沒存過就是 nil：還沒問到中繼站，題數照手機上記的算
+/// 伺服器上次回的題數。跟問過幾題一樣，記憶體、一般設定、鑰匙圈各一份。
+/// 沒存過就是 nil：還沒問到伺服器，題數照手機上記的算
 enum QuotaStore {
     private static var loaded = false
     private static var cached: Quota?
@@ -290,7 +301,7 @@ enum QuestionCount {
 
 /// 買了幾包題包。記的是 Apple 那筆交易的編號，同一筆不會算兩次；退款就拿掉。
 /// 跟問過幾題一樣，鑰匙圈和一般設定各存一份，重裝不會不見。
-/// 帳本在中繼站（多米 2026-12-25）：這裡是手機上的那一份，剛買完中繼站還沒回、或連不上時先頂著
+/// 帳本在伺服器（多米 2026-12-25）：這裡是手機上的那一份，剛買完伺服器還沒回、或連不上時先頂著
 enum PackLedger {
     private static var cached: Set<String>?
 
@@ -332,8 +343,8 @@ enum PackLedger {
     }
 }
 
-/// 中繼站已經記到帳上的題包。認了帳才能跟 Apple 說收到；
-/// 認過之後中繼站又拿掉的（退款），題數不再幫它加。存法跟 PackLedger 一樣
+/// 伺服器已經記到帳上的題包。認了帳才能跟 Apple 說收到；
+/// 認過之後伺服器又拿掉的（退款），題數不再幫它加。存法跟 PackLedger 一樣
 enum PackAcks {
     private static var cached: Set<String>?
 
@@ -365,7 +376,7 @@ enum PackAcks {
     }
 }
 
-/// 中繼站拒收的題包：那筆已經記在別的帳號上，不算題數、不再送，看到就直接跟 Apple 說收到。
+/// 伺服器拒收的題包：那筆已經記在別的帳號上，不算題數、不再送，看到就直接跟 Apple 說收到。
 /// 存法跟 PackLedger 一樣
 enum PackRejects {
     private static var cached: Set<String>?

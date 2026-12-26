@@ -12,11 +12,12 @@ final class PaywallTests: XCTestCase {
     override func setUp() {
         super.setUp()
         lock(true)
-        // 這裡測的是手機上自己算的題數：中繼站回過的題數、認過帳的題包先收起來，跑完放回去
+        // 這裡測的是手機上自己算的題數：伺服器回過的題數、認過帳的題包先收起來，跑完放回去
         savedQuota = QuotaStore.value
         savedAcks = PackAcks.ids
         QuotaStore.set(nil)
         PackAcks.set([])
+        Paywall.denied = false
     }
 
     override func tearDown() {

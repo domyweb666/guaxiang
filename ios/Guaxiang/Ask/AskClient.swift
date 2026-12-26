@@ -1,16 +1,17 @@
 import Foundation
 
 /// 問古書往哪裡送。
-/// 正式版一律走中繼站（repo 的 worker/），金鑰在中繼站上，app 裡沒有金鑰（HANDOFF 4-4）。
-/// 中繼站還沒部署，所以 endpoint 先留空；部署好把網址填在這裡。
+/// 正式版一律走伺服器（app-servers repo 的 apps/guaxiang-ask），金鑰在伺服器上，app 裡沒有金鑰（HANDOFF 4-4）。
 enum AskConfig {
-    static let endpoint = ""
+    static let endpoint = "https://guaxiang-ask.domyweb.org"
     static let model = "claude-sonnet-5-5"
     static let maxTokens = 1500
-    /// 中繼站、直連最多等這麼久
+    /// 自己貼金鑰直連最多等這麼久
     static let timeout: TimeInterval = 60
-    /// 只查題數不問問題，不用等那麼久
-    static let balanceTimeout: TimeInterval = 20
+    /// 伺服器一次最多想 45 秒，格式不對會再想一次
+    static let askTimeout: TimeInterval = 100
+    /// 只查題數、註冊手機，不用等那麼久
+    static let leftTimeout: TimeInterval = 20
     /// 電腦轉接一題最多 170 秒，格式不對會再問一次，前面可能還有人排隊
     static let bridgeTimeout: TimeInterval = 360
 
@@ -23,13 +24,12 @@ enum AskConfig {
 enum AskError: LocalizedError {
     case notReady
     case server(String)
-    /// 中繼站不給問（402）。message 是可以直接顯示的白話；code 是原因；題數用完那種會附 quota
+    /// 伺服器不給問（402）。message 是可以直接顯示的白話；code 是原因；有附題數才有 quota
     case refused(message: String, code: String?, quota: Quota?)
 
-    /// 中繼站 402 的幾種原因（worker/ 那邊定的字，不能改）
-    static let noEntitlement = "no_entitlement"
-    static let badReceipt = "bad_receipt"
-    static let outOfQuestions = "out_of_questions"
+    /// 伺服器 402 的兩種原因（那邊定的字，不能改）：沒買或退款了、題數用完了
+    static let needsPurchase = "needs_purchase"
+    static let usedUp = "quota"
 
     var errorDescription: String? {
         switch self {
@@ -42,7 +42,7 @@ enum AskError: LocalizedError {
 
 /// 送出去的只有文字：依據清單、簡介（只有年紀，沒有生日）、問題、前幾輪問答。
 /// 照片、臉部座標、深度資料都不在裡面（鐵則 1）。
-/// 走中繼站時多帶購買憑證（Apple 簽過的那串字），中繼站靠它認人、記題數
+/// 走伺服器時多帶購買憑證（Apple 簽過的那串字）和隨機編號，伺服器靠它記題數；格式在 AskServer
 struct AskClient {
     struct Payload: Encodable {
         struct Item: Encodable {
@@ -51,40 +51,28 @@ struct AskClient {
             let text: String
         }
 
-        /// 購買憑證。full 是完整版那一筆，沒買就不帶；packs 是中繼站帳上還沒有的題包
-        struct Entitlement: Encodable {
-            let full: String?
-            let packs: [String]
-        }
-
         let pack: [Item]
         let profile: ProfileWire
         let question: String
         let history: [Prompt.Exchange]
-        /// 只有走中繼站才帶。連電腦、自己貼金鑰的路是 nil，送出去的字裡沒有這一格
-        var entitlement: Entitlement?
     }
 
-    /// 只查題數，不問問題
-    private struct BalanceBody: Encodable {
-        let balance: Bool
-        let entitlement: Payload.Entitlement
-    }
-
-    /// 問到的回答，和中繼站順便回的題數（沒回就是 nil）
+    /// 問到的回答，和伺服器順便回的題數（沒回就是 nil）
     struct Outcome: Equatable {
         var reply: AskReply
         var quota: Quota?
     }
 
     var session: URLSession = .shared
-    /// 中繼站的網址。測試可以換成假的
-    var endpoint: String = AskConfig.endpoint
-    /// 取購買憑證。平常跟 Purchases 要，測試可以塞假的
-    var proof: @Sendable () async -> (full: String?, packs: [String]) = { await Purchases.shared.entitlement() }
+    /// 測試可以換成假的
+    var server: AskServer = .shared
+    /// 送之前先把還沒記帳的題包送過去，不然剛買的題數用不到
+    var prepare: @Sendable () async -> Void = { await Purchases.shared.bookPacksFirst() }
+    /// 取完整版的購買憑證。平常跟 Purchases 要，測試可以塞假的
+    var proof: AskServer.Proof = { await Purchases.shared.fullReceipt() }
 
     static var isReady: Bool {
-        ClaudeBridge.current != nil || !AskConfig.endpoint.isEmpty || devKey != nil
+        ClaudeBridge.current != nil || AskServer.shared.isReady || devKey != nil
     }
 
     /// 開發工具裡自己貼的金鑰。正式版沒有這條路
@@ -96,19 +84,22 @@ struct AskClient {
         #endif
     }
 
-    /// 有連電腦就走電腦，再來是中繼站，最後是自己貼的金鑰。
+    /// 有連電腦就走電腦，再來是伺服器，最後是自己貼的金鑰（伺服器用不了才輪得到，例如模擬器）。
     /// 回來的一律再檢查一次：跑題、健康那幾種不帶模型寫的字，不存在的編號拿掉
-    func answer(pack: [Evidence], profile: Profile, question: String, history: [Prompt.Exchange]) async throws
-        -> Outcome
-    {
+    /// ticket 是這一題的編號，重試要拿同一個來
+    func answer(
+        pack: [Evidence], profile: Profile, question: String, history: [Prompt.Exchange],
+        ticket: AskTicket = AskTicket()
+    ) async throws -> Outcome {
         let sendable = Prompt.usable(history)
         let pack = Pack.forAI(pack)
         let raw: Outcome
         if let bridge = ClaudeBridge.current {
             raw = Outcome(
                 reply: try await viaBridge(bridge, pack: pack, profile: profile, question: question, history: sendable))
-        } else if !endpoint.isEmpty, let url = URL(string: endpoint) {
-            raw = try await viaRelay(url, pack: pack, profile: profile, question: question, history: sendable)
+        } else if server.isReady {
+            raw = try await viaServer(
+                pack: pack, profile: profile, question: question, history: sendable, ticket: ticket)
         } else if let key = Self.devKey {
             raw = Outcome(
                 reply: try await direct(key, pack: pack, profile: profile, question: question, history: sendable))
@@ -118,15 +109,24 @@ struct AskClient {
         return Outcome(reply: raw.reply.sanitized(validIDs: Set(pack.map(\.id))), quota: raw.quota)
     }
 
-    // MARK: 中繼站和電腦：同一個協定
+    // MARK: 伺服器
 
-    private func payload(
-        pack: [Evidence], profile: Profile, question: String, history: [Prompt.Exchange],
-        entitlement: Payload.Entitlement? = nil
-    ) -> Payload {
+    /// 剛買的題包先記到帳上，再問
+    func viaServer(
+        pack: [Evidence], profile: Profile, question: String, history: [Prompt.Exchange], ticket: AskTicket
+    ) async throws -> Outcome {
+        await prepare()
+        try Task.checkCancellation()
+        return try await server.ask(
+            payload(pack: pack, profile: profile, question: question, history: history), ticket: ticket, proof: proof)
+    }
+
+    // MARK: 電腦
+
+    private func payload(pack: [Evidence], profile: Profile, question: String, history: [Prompt.Exchange]) -> Payload {
         Payload(
             pack: pack.map { Payload.Item(id: $0.id, title: $0.title, text: $0.text) }, profile: ProfileWire(profile),
-            question: question, history: history, entitlement: entitlement)
+            question: question, history: history)
     }
 
     private func post<Body: Encodable>(_ url: URL, timeout: TimeInterval, body: Body) async throws -> (
@@ -146,14 +146,6 @@ struct AskClient {
         if status == 200, let reply = try? JSONDecoder().decode(AskReply.self, from: data) { return reply }
         let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
         throw AskError.server((json?["error"] as? String) ?? otherwise)
-    }
-
-    /// 中繼站沒問成：402 是它不給問（沒買、憑證不對、題數用完），其他是一般的錯
-    private static func relayFailure(_ status: Int, _ data: Data) -> AskError {
-        let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
-        let message = (json?["error"] as? String) ?? "中繼站沒有回應，請晚點再試。"
-        guard status == 402 else { return .server(message) }
-        return .refused(message: message, code: json?["code"] as? String, quota: Quota.read(data))
     }
 
     func viaBridge(
@@ -177,32 +169,6 @@ struct AskClient {
         }
         if result.status == 401 { throw AskError.server(ClaudeBridge.wrongPassword) }
         return try read(result.status, result.data, otherwise: "電腦上的轉接程式回得怪怪的，看一下它有沒有在跑。")
-    }
-
-    /// 走中繼站：多帶購買憑證，回來的除了回答還有題數
-    func viaRelay(
-        _ url: URL, pack: [Evidence], profile: Profile, question: String, history: [Prompt.Exchange]
-    ) async throws -> Outcome {
-        let mine = await proof()
-        let result = try await post(
-            url, timeout: AskConfig.timeout,
-            body: payload(
-                pack: pack, profile: profile, question: question, history: history,
-                entitlement: Payload.Entitlement(full: mine.full, packs: mine.packs)))
-        if result.status == 200, let reply = try? JSONDecoder().decode(AskReply.self, from: result.data) {
-            return Outcome(reply: reply, quota: Quota.read(result.data))
-        }
-        throw Self.relayFailure(result.status, result.data)
-    }
-
-    /// 只問中繼站題數，不問問題。回 nil 是中繼站沒在記帳（Purchases 會清掉存著的題數，退回手機自己算）
-    func balance(_ url: URL, entitlement: (full: String?, packs: [String])) async throws -> Quota? {
-        let result = try await post(
-            url, timeout: AskConfig.balanceTimeout,
-            body: BalanceBody(
-                balance: true, entitlement: Payload.Entitlement(full: entitlement.full, packs: entitlement.packs)))
-        guard result.status == 200 else { throw Self.relayFailure(result.status, result.data) }
-        return Quota.read(result.data)
     }
 
     // MARK: 自己的金鑰直連（開發用）

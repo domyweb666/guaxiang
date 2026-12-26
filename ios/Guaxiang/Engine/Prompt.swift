@@ -2,7 +2,7 @@ import Foundation
 
 /// 問古書的提示詞。內容跟 repo 根目錄的 prompt.js 一字不差（EngineParityTests 會比對），
 /// 要改提示詞請先改 prompt.js，重跑 ios/tools/make-fixtures.mjs，再把這裡改成一樣。
-/// 正式版走中繼站，中繼站用的是 prompt.js；這一份只有開發者自己貼金鑰直連時會用到。
+/// 正式版走伺服器，提示詞是 app-servers repo 裡的那一份；這一份只有開發者自己貼金鑰直連時會用到。
 enum Prompt {
     enum Limits {
         static let question = 300
