@@ -5,6 +5,15 @@
 > 畫布：https://claude.ai/artifact/3eSHHK1cieWbLJheDUPhZY 。定案：`E:/瓜相/.vibe/收費畫面-1224/收費定案與動工計畫.md`
 > 前面的過程：`.vibe/handoff/archive/2026-12-26-收費檢查中.md`。掃描蓋印那一版的真機清單還有效：`.vibe/handoff/archive/2026-12-20-掃描蓋印與開卷.md`
 
+## ⛔ 2026-12-26 先看這段：線上已經有一台 guaxiang-ask，不要從這裡部署
+
+- `https://guaxiang-ask.domyweb.org` 是 `E:/app-servers/apps/guaxiang-ask`（多米 12/24 在另一個對話做的七台之一），health 200，金鑰多米貼好了。有 App Attest、D1、每日每月花費上限、Apple 退款通知
+- 這個 repo 的 `worker/` 取了同一個名字，`wrangler deploy` 會蓋掉它
+- 那台的規則是舊的：免費 5 題、買斷加 10 題、不收題包、不收網頁。要改成免費 0 題、收題包 `questions10`
+- app 端現在照 `worker/` 的格式寫，要改接那台得加 App Attest、換欄位。說明在 `E:/app-servers/apps/guaxiang-ask/README.md` 和 `docs/手機要接的.md` 的「瓜相」
+- 在等多米選用哪一台。內購項目 12/26 多米說建好了。TestFlight 0.2.0 (43) 是 run 51872273124（tag tf-8）
+- `E:/app-servers` 主目錄停在別的對話的分支 `work/radish-plan-1225`，要改就另開 worktree
+
 ## ✅ 現在的狀態
 
 - 買斷 NT$150 含問古書 10 題、沒買不能問 AI、題包 NT$30 一包 10 題，app 和中繼站的程式都寫完
