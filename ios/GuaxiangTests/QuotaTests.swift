@@ -13,6 +13,7 @@ final class RelayStub: URLProtocol {
     /// 送出去的一筆
     struct Call {
         let path: String
+        /// 名字一律小寫：標頭不分大小寫，系統可能改成 X-App-Key
         let headers: [String: String]
         let bytes: Data
     }
@@ -71,7 +72,8 @@ final class RelayStub: URLProtocol {
             let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
         {
             sent.append(json)
-            calls.append(Call(path: path, headers: request.allHTTPHeaderFields ?? [:], bytes: data))
+            let headers = (request.allHTTPHeaderFields ?? [:]).map { ($0.key.lowercased(), $0.value) }
+            calls.append(Call(path: path, headers: Dictionary(headers) { $1 }, bytes: data))
         }
         return script.isEmpty ? .reply(replyStatus, replyBody) : script.removeFirst()
     }
