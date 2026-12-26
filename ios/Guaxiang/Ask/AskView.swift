@@ -122,7 +122,7 @@ struct AskView: View {
             .background(Color.clear.sheet(isPresented: $showPaywall) { PaywallView() })
             .onChange(of: shop.full) { refreshChips() }
             .onAppear(perform: reloadProfile)
-            // 打開這一頁時問一次中繼站還剩幾題（換手機、重裝後題數從這裡回來）
+            // 打開這一頁時問一次伺服器還剩幾題（換手機、重裝後題數從這裡回來）
             .task { await shop.syncQuota() }
             .onAppear {
                 if let initialQuestion, question.isEmpty, chat.entries.isEmpty { question = initialQuestion }
@@ -880,11 +880,17 @@ private struct AskConsentSheet: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.group) {
-                    PageTitle(title: "要傳文字給 AI", lead: "回答由 Anthropic 的 Claude 產生，問之前要你同意。")
+                    PageTitle(
+                        title: "要傳文字給 AI",
+                        lead: "你的問題會先送到多米的伺服器，再轉給 Anthropic 的 Claude 產生回答。問之前要你同意。")
                     Card {
                         CardBlock(divider: false) {
-                            Text("會傳").font(.headline)
-                            Text("你問的問題、前幾題的問答、你填的簡介（生日只換算成年紀）、這次量測結果的文字整理。")
+                            Text("會傳給 Claude").font(.headline)
+                            Text("你問的問題、前幾題的問答、你填的簡介（生日只換算成年紀）、這次量測結果的文字整理。伺服器轉完就丟，不存。")
+                        }
+                        CardBlock {
+                            Text("只傳到伺服器").font(.headline)
+                            Text("一個隨機編號、這支手機的驗證編號、購買紀錄。用來算你還能問幾題，不會給 Claude。")
                         }
                         CardBlock {
                             Text("不會傳").font(.headline)

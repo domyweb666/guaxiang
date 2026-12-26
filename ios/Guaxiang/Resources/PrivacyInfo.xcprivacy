@@ -7,7 +7,9 @@
 	<key>NSPrivacyTrackingDomains</key>
 	<array/>
 	<!-- 收集的資料有兩條路：
-	     1. 問古書：使用者同意後，問題、簡介和量測結果的文字整理傳給 AI（其他使用者內容）。
+	     1. 問古書：使用者同意後，問題、簡介和量測結果的文字整理經過我們的伺服器傳給 AI（其他使用者內容），伺服器不存。
+	        伺服器存的是算題數要用的：隨機的帳號編號、App Attest 的金鑰編號（使用者 ID），
+	        買斷和題包的交易編號、問過幾題、花費總額（購買記錄）。查剩幾題時也會送這幾樣。
 	     2. 設定 → 支援對話（2026-12-20 加）：使用者自己按傳送時，把寫的字、附的截圖、
 	        app 版本／build／iOS 版本／機型代號／語言送到 domyweb.org，給多米看和回覆。
 	        對話靠 app 自己產生的隨機代碼辨認（存在 Keychain），不要名字、信箱、帳號；
@@ -47,6 +49,32 @@
 			<!-- 問古書傳給 AI 的文字整理；支援對話的訊息文字 -->
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypeOtherUserContent</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+		<dict>
+			<!-- 問古書的伺服器記題數用：完整版和題包的 Apple 交易編號 -->
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypePurchaseHistory</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+		<dict>
+			<!-- 問古書的伺服器認人用：app 自己產生的隨機帳號編號、App Attest 金鑰編號 -->
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeUserID</string>
 			<key>NSPrivacyCollectedDataTypeLinked</key>
 			<true/>
 			<key>NSPrivacyCollectedDataTypeTracking</key>

@@ -19,10 +19,10 @@ check(!/NSCameraUsageDescription:.*開發工具/.test(yml),
 check(!/NSLocalNetworkUsageDescription|NSAllowsLocalNetworking/.test(yml),
   "沒有要區域網路權限", "刪掉 NSLocalNetworkUsageDescription 和 NSAppTransportSecurity 那一段（只有連電腦的 Claude CLI 用）");
 
-// 2. 問古書接得到中繼站
+// 2. 問古書接得到伺服器（app-servers repo 的 guaxiang-ask）
 const ask = read("ios/Guaxiang/Ask/AskClient.swift");
 const endpoint = ask.match(/static let endpoint = "([^"]*)"/)?.[1] ?? "";
-check(/^https:\/\//.test(endpoint), "問古書有中繼站網址", "中繼站部署好後，把網址填進 AskClient.swift 的 AskConfig.endpoint");
+check(/^https:\/\//.test(endpoint), "問古書有伺服器網址", "把 https://guaxiang-ask.domyweb.org 填回 AskClient.swift 的 AskConfig.endpoint");
 
 check(/static let live = true/.test(read("ios/Guaxiang/Store/Paywall.swift")),
   "收費開關打開了", "App Store Connect 建好內購項目後，把 Store/Paywall.swift 的 live 改成 true");
@@ -41,6 +41,11 @@ check(colorType === 2 || colorType === 0, "App 圖示沒有透明", "圖示要�
 
 // 5. 隱私清單
 check(fs.existsSync(path.join(root, "ios/Guaxiang/Resources/PrivacyInfo.xcprivacy")), "有隱私清單 PrivacyInfo", "補回 PrivacyInfo.xcprivacy");
+
+const privacy = read("ios/Guaxiang/Resources/PrivacyInfo.xcprivacy");
+for (const [key, label] of [["PurchaseHistory", "購買記錄"], ["UserID", "使用者 ID"]]) {
+  check(privacy.includes(`NSPrivacyCollectedDataType${key}<`), `隱私清單有${label}`, `問古書的伺服器會存這一項，PrivacyInfo.xcprivacy 補上 NSPrivacyCollectedDataType${key}`);
+}
 
 // 6. 版本號要手動對：上線版收過的號碼不能再用
 const version = yml.match(/MARKETING_VERSION:\s*"([^"]+)"/)?.[1];
