@@ -17,6 +17,7 @@ final class PaywallTests: XCTestCase {
         savedAcks = PackAcks.ids
         QuotaStore.set(nil)
         PackAcks.set([])
+        PackSilent.reset()
         Paywall.denied = false
     }
 

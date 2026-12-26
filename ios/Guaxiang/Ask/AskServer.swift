@@ -141,7 +141,7 @@ actor AskServer {
             if reply.status == 200 { return reply.data }
             let problem = Problem(reply.data)
             // 就算不再送也要換掉，下次按重試才不會又撞到
-            if AskRetry.spent(problem.code) { ticket?.renew() }
+            if AskRetry.spent(problem.code) { await ticket?.renew() }
             switch retry.after(problem.code, now: problem.now) {
             case .resend:
                 break

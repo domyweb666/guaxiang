@@ -472,7 +472,9 @@ struct AskView: View {
 
     /// 第一次要先同意。還沒開通的直接送，會在原地寫原因，不用先問同意
     private func start(_ next: Pending) {
-        if Paywall.questionsLeft == 0 {
+        var again: UUID?
+        if case .retry(let id) = next { again = id }
+        if chat.blocked(again) {
             // 沒題數了：打的字留著，帶去看下面那張卡
             if case .ask(let text) = next { question = text }
             nudge += 1

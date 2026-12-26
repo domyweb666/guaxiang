@@ -39,7 +39,7 @@
                                 UserDefaults.standard.set(on, forKey: Storage.Keys.paywallTest)
                                 Purchases.shared.objectWillChange.send()
                             }
-                        Note("打開之後，運勢、三段、流年、其他古書說法會鎖住，可以走一遍購買。TestFlight 上買不會真的扣錢。")
+                        Note("打開之後，運勢、三段、流年、其他古書說法會鎖住，可以走一遍購買。問古書的伺服器也要打開這個才會用。TestFlight 上買不會真的扣錢。")
                         Button("問過的題數歸零（現在 \(asked) 題）") {
                             QuestionCount.set(0)
                             PackLedger.set([])
@@ -74,7 +74,7 @@
                 SectionTitle("問古書的金鑰")
                 Card {
                     CardBlock(divider: false) {
-                        Note("伺服器用不了的時候（例如模擬器），貼自己的 Anthropic 金鑰可以試問答；iPhone 上會先走伺服器。金鑰只存在這支手機的鑰匙圈，直接從手機送出。")
+                        Note("貼自己的 Anthropic 金鑰可以試問答。貼了就用這一把，要試伺服器先把它刪掉；連著電腦的時候會先走電腦。金鑰只存在這支手機的鑰匙圈，直接從手機送出。")
                         if hasKey {
                             Text("已經存了一把金鑰")
                             Button("刪掉金鑰") {

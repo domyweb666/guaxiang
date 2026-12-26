@@ -2,6 +2,7 @@ import Foundation
 
 /// 問古書往哪裡送。
 /// 正式版一律走伺服器（app-servers repo 的 apps/guaxiang-ask），金鑰在伺服器上，app 裡沒有金鑰（HANDOFF 4-4）。
+/// 伺服器只回答買過的人，所以收費打開了才會走（AskClient.serverOpen）。
 enum AskConfig {
     static let endpoint = "https://guaxiang-ask.domyweb.org"
     static let model = "claude-sonnet-5-5"
@@ -30,6 +31,8 @@ enum AskError: LocalizedError {
     /// 伺服器 402 的兩種原因（那邊定的字，不能改）：沒買或退款了、題數用完了
     static let needsPurchase = "needs_purchase"
     static let usedUp = "quota"
+    /// 剛買的題包送不到伺服器，先不問：問了會被說題數用完
+    static let packsWaiting = "題包還在記帳，等一下再試一次。"
 
     var errorDescription: String? {
         switch self {
@@ -66,14 +69,18 @@ struct AskClient {
     var session: URLSession = .shared
     /// 測試可以換成假的
     var server: AskServer = .shared
-    /// 送之前先把還沒記帳的題包送過去，不然剛買的題數用不到
-    var prepare: @Sendable () async -> Void = { await Purchases.shared.bookPacksFirst() }
+    /// 送之前先把還沒記帳的題包送過去，不然剛買的題數用不到。送不到就丟錯，這一題先不送
+    var prepare: @Sendable () async throws -> Void = { try await Purchases.shared.bookPacksFirst() }
     /// 取完整版的購買憑證。平常跟 Purchases 要，測試可以塞假的
     var proof: AskServer.Proof = { await Purchases.shared.fullReceipt() }
 
-    static var isReady: Bool {
-        ClaudeBridge.current != nil || AskServer.shared.isReady || devKey != nil
-    }
+    static var isReady: Bool { AskClient().isReady }
+
+    /// 有沒有一條路可以問。跟 answer 挑路用同一組條件
+    var isReady: Bool { ClaudeBridge.current != nil || Self.devKey != nil || serverOpen }
+
+    /// 收費沒打開就不走伺服器：它會說沒買，畫面上又沒有地方可以買
+    var serverOpen: Bool { Paywall.enforced && server.isReady }
 
     /// 開發工具裡自己貼的金鑰。正式版沒有這條路
     static var devKey: String? {
@@ -84,7 +91,7 @@ struct AskClient {
         #endif
     }
 
-    /// 有連電腦就走電腦，再來是伺服器，最後是自己貼的金鑰（伺服器用不了才輪得到，例如模擬器）。
+    /// 有連電腦就走電腦，再來是自己貼的金鑰（這兩條只有開發工具有），最後是伺服器。
     /// 回來的一律再檢查一次：跑題、健康那幾種不帶模型寫的字，不存在的編號拿掉
     /// ticket 是這一題的編號，重試要拿同一個來
     func answer(
@@ -97,12 +104,12 @@ struct AskClient {
         if let bridge = ClaudeBridge.current {
             raw = Outcome(
                 reply: try await viaBridge(bridge, pack: pack, profile: profile, question: question, history: sendable))
-        } else if server.isReady {
-            raw = try await viaServer(
-                pack: pack, profile: profile, question: question, history: sendable, ticket: ticket)
         } else if let key = Self.devKey {
             raw = Outcome(
                 reply: try await direct(key, pack: pack, profile: profile, question: question, history: sendable))
+        } else if serverOpen {
+            raw = try await viaServer(
+                pack: pack, profile: profile, question: question, history: sendable, ticket: ticket)
         } else {
             throw AskError.notReady
         }
@@ -115,7 +122,7 @@ struct AskClient {
     func viaServer(
         pack: [Evidence], profile: Profile, question: String, history: [Prompt.Exchange], ticket: AskTicket
     ) async throws -> Outcome {
-        await prepare()
+        try await prepare()
         try Task.checkCancellation()
         return try await server.ask(
             payload(pack: pack, profile: profile, question: question, history: history), ticket: ticket, proof: proof)

@@ -73,9 +73,16 @@ enum Paywall {
     static var questionsLeft: Int? {
         guard enforced else { return nil }
         if denied { return 0 }
+        // 伺服器看過、沒說收不收的，跟認過帳又拿掉的一樣，不先加
         return left(
-            asked: questionsAsked, purchased: purchased, packs: PackLedger.ids, acked: PackAcks.ids,
-            rejected: PackRejects.ids, quota: QuotaStore.value)
+            asked: questionsAsked, purchased: purchased, packs: PackLedger.ids,
+            acked: PackAcks.ids.union(PackSilent.ids), rejected: PackRejects.ids, quota: QuotaStore.value)
+    }
+
+    /// 手上還有題包沒記到伺服器的帳上，值得先對一次帳。認過帳又不見的只試一次，試過就不算
+    static var hasLoosePacks: Bool {
+        !PackLedger.ids.subtracting(QuotaStore.value?.packs ?? []).subtracting(PackRejects.ids)
+            .subtracting(PackAcks.ids.intersection(PackSilent.ids)).isEmpty
     }
 
     /// 一次最多送幾包題包的憑證，伺服器定的。多的由 PackSync 分幾次送
@@ -83,20 +90,22 @@ enum Paywall {
 
     /// 還要送哪幾包題包給伺服器，回傳交易編號，順序照 held。
     /// - 沒退款的：伺服器帳上沒有的都送（booked 是 nil 表示還沒存過題數，全部送）。
-    ///   不看手機上記的「認過帳」，伺服器的帳掉了一包，下次會自己補回去
+    ///   認過帳的也送：完整版退款後重買，伺服器要再收到一次憑證，才會把題包搬到新的那筆底下
     /// - 退款的：還沒跟 Apple 說收到的（open）、認過帳的、帳上還有的才送，讓伺服器也拿掉
+    /// - 認過帳、再送一次伺服器卻沒說話的（silent）：先不送了，下次打開 app 或完整版換了一筆再試
     /// - 拒收過的不送
     static func packsDue(
         held: [String], revoked: Set<String> = [], open: Set<String> = [], acked: Set<String> = [],
-        rejected: Set<String> = [], booked: [String]?
+        rejected: Set<String> = [], silent: Set<String> = [], booked: [String]?
     ) -> [String] {
         let onBooks = Set(booked ?? [])
+        let again = acked.subtracting(silent)
         var seen = Set<String>()
         var due: [String] = []
         for id in held where !rejected.contains(id) && seen.insert(id).inserted {
             if revoked.contains(id) {
-                if open.contains(id) || acked.contains(id) || onBooks.contains(id) { due.append(id) }
-            } else if !onBooks.contains(id) {
+                if open.contains(id) || again.contains(id) || onBooks.contains(id) { due.append(id) }
+            } else if !onBooks.contains(id), !acked.contains(id) || again.contains(id) {
                 due.append(id)
             }
         }
@@ -162,8 +171,7 @@ enum Paywall {
 
     /// 伺服器說題數用完了（402 quota）。它不附題數，就照手上的把剩幾題記成 0，畫面會出現「再買 10 題」那張卡；
     /// 之後 Purchases 會再查一次，以查回來的為準。
-    /// 手機上多記、伺服器還沒認的題包先拿掉，不然畫面會以為還有題數、一問又被擋；
-    /// 那筆還沒跟 Apple 說收到，下次對帳會再送
+    /// 伺服器還沒認、也沒拒收的題包留著：那是付過錢的，拿掉的話會叫人再買一次。下次對帳會再送
     static func ranOut(_ quota: Quota?) {
         var known =
             quota
@@ -175,8 +183,6 @@ enum Paywall {
             known.used = known.allowance
         }
         accept(known)
-        let kept = PackLedger.ids.intersection(known.packs)
-        if kept != PackLedger.ids { PackLedger.set(kept) }
     }
 }
 
@@ -400,6 +406,28 @@ enum PackRejects {
         let text = all.sorted().joined(separator: ",")
         UserDefaults.standard.set(text, forKey: Storage.Keys.packsRejected)
         Keychain.set(text, for: Storage.Keys.packsRejected)
+    }
+}
+
+/// 送給伺服器過、它沒說收不收的題包（完整版的憑證無效、測試和正式的混在一起），還有手機拿不出憑證的。
+/// 題數先不算它；認過帳的那幾包也不再一直送。只記在記憶體裡：重開 app、完整版換了一筆就重新試
+enum PackSilent {
+    private(set) static var ids: Set<String> = []
+    private static var receipt: String?
+
+    /// 每次對帳前叫，full 是完整版那筆交易的編號
+    static func start(_ full: String) {
+        if receipt != full { ids = [] }
+        receipt = full
+    }
+
+    static func add(_ more: Set<String>) { ids.formUnion(more) }
+
+    static func remove(_ some: Set<String>) { ids.subtract(some) }
+
+    static func reset() {
+        ids = []
+        receipt = nil
     }
 }
 

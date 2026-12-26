@@ -278,6 +278,7 @@ final class PackSyncTests: XCTestCase {
         PackLedger.set([])
         PackAcks.set([])
         PackRejects.set([])
+        PackSilent.reset()
         batches = []
         finished = []
     }
@@ -289,6 +290,7 @@ final class PackSyncTests: XCTestCase {
         PackAcks.set(saved.acks)
         PackRejects.set(saved.rejects)
         QuestionCount.set(saved.asked)
+        PackSilent.reset()
         Paywall.denied = false
     }
 

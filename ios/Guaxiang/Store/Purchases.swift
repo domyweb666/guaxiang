@@ -64,8 +64,27 @@ final class Purchases: ObservableObject {
     @Published var notice: String?
     static let boughtNotice = "完整版買好了"
 
+    /// 跟 StoreKit 要憑證的兩條路。測試換成假的，不用真的買
+    struct Deals {
+        struct Full {
+            /// 那筆交易的編號，重買會換一個
+            let id: String
+            let jws: String
+        }
+
+        /// 一筆驗過的題包交易：送給伺服器看的那幾樣，和怎麼跟 Apple 說收到
+        struct Pack {
+            let pack: PackSync.Held
+            let finish: () async -> Void
+        }
+
+        var full: () async -> Full?
+        var packs: () async -> [Pack]
+    }
+
     private let defaults: UserDefaults
     private let server: AskServer
+    private let deals: Deals
     private var started = false
     private var pricing = false
     private var packPricing = false
@@ -83,12 +102,15 @@ final class Purchases: ObservableObject {
     private var syncing = false
     /// 問到一半又有人要問（例如剛好買了題包）：這次問完再問一次
     private var syncAgain = false
+    /// 上一次對帳連不到、或伺服器說不行
+    private var syncFailed = false
     /// 拒收清單裡，已經去跟 Apple 說過收到的那幾筆。清單多了新的才再跑一次
     private var sweptRejects: Set<String> = []
 
-    init(defaults: UserDefaults = .standard, server: AskServer = .shared) {
+    init(defaults: UserDefaults = .standard, server: AskServer = .shared, deals: Deals = .storeKit) {
         self.defaults = defaults
         self.server = server
+        self.deals = deals
         full = defaults.bool(forKey: Storage.Keys.fullVersion)
     }
 
@@ -154,42 +176,9 @@ final class Purchases: ObservableObject {
 
     // MARK: 憑證和伺服器的題數
 
-    /// 一筆驗過的題包交易：送給伺服器看的那幾樣，和要跟 Apple 說收到時用的那筆
-    private struct PackReceipt {
-        let pack: PackSync.Held
-        let deal: StoreKit.Transaction
-    }
-
-    private static func packReceipt(_ result: VerificationResult<StoreKit.Transaction>, open: Bool) -> PackReceipt? {
-        guard case .verified(let deal) = result, deal.productID == Paywall.packProductID else { return nil }
-        let pack = PackSync.Held(
-            id: String(deal.id), jws: result.jwsRepresentation, revoked: deal.revocationDate != nil, open: open)
-        return PackReceipt(pack: pack, deal: deal)
-    }
-
-    /// 手上找得到的題包交易：還沒說收到的，加上買過的紀錄
-    /// （iOS 18 以後、Info.plist 有 SKIncludeConsumableInAppPurchaseHistory 才列得出已經說收到的；iOS 17 列不出來也沒關係）。
-    /// 同一筆只留一個
-    private func packReceipts() async -> [PackReceipt] {
-        var seen = Set<String>()
-        var found: [PackReceipt] = []
-        for await result in StoreKit.Transaction.unfinished {
-            guard let receipt = Self.packReceipt(result, open: true) else { continue }
-            if seen.insert(receipt.pack.id).inserted { found.append(receipt) }
-        }
-        for await result in StoreKit.Transaction.all {
-            guard let receipt = Self.packReceipt(result, open: false) else { continue }
-            if seen.insert(receipt.pack.id).inserted { found.append(receipt) }
-        }
-        return found
-    }
-
-    /// 完整版那一筆的憑證。退款過的也照送，伺服器自己會看
+    /// 完整版那一筆的憑證
     func fullReceipt() async -> String? {
-        guard let latest = await StoreKit.Transaction.latest(for: Paywall.fullReportProductID),
-            case .verified = latest
-        else { return nil }
-        return latest.jwsRepresentation
+        await deals.full()?.jws
     }
 
     /// 這支手機用不了伺服器、收費沒開、手上什麼都沒買，就不問
@@ -221,13 +210,16 @@ final class Purchases: ObservableObject {
         }
     }
 
-    /// 問古書之前叫：剛買的題包先記到帳上，不然會被說題數用完。沒有要送的馬上回來
-    func bookPacksFirst() async {
+    /// 問古書之前叫：剛買的題包先記到帳上，不然會被說題數用完。沒有要送的馬上回來。
+    /// 對帳失敗、題包還沒記到就丟錯，這一題先不送
+    func bookPacksFirst() async throws {
         guard syncable else { return }
-        let held = await packReceipts().map(\.pack)
+        let held = await deals.packs().map(\.pack)
         guard !PackSync.next(held).isEmpty else { return }
         if !syncing { kickSync() }
         await syncDone()
+        try Task.checkCancellation()
+        if syncFailed, !PackSync.next(held).isEmpty { throw AskError.server(AskError.packsWaiting) }
     }
 
     /// 等對帳做完。用看的不用等的：使用者按停止時要馬上放手
@@ -242,24 +234,27 @@ final class Purchases: ObservableObject {
     }
 
     private func syncOnce() async {
+        syncFailed = false
         // 沒有完整版的憑證，伺服器認不出人，題包也記不了：不問，免得把題數存成 0
-        guard let receipt = await fullReceipt() else { return }
-        let held = await packReceipts()
+        guard let full = await deals.full() else { return }
+        // 先看手機的帳再列交易：列到一半才買的不能當成「拿不出憑證」
+        let known = PackLedger.ids
+        let held = await deals.packs()
+        PackSilent.start(full.id)
         let server = server
         let sync = PackSync(
-            held: held.map(\.pack),
-            left: { try await server.left(full: receipt, packs: $0) },
-            finish: { pack in
-                guard let found = held.first(where: { $0.pack.id == pack.id }) else { return }
-                await found.deal.finish()
-            })
+            held: held.map(\.pack), known: known,
+            left: { try await server.left(full: full.jws, packs: $0) },
+            finish: { pack in await held.first { $0.pack.id == pack.id }?.finish() })
         do {
             try await sync.run()
             sweptRejects = PackRejects.ids
         } catch {
+            syncFailed = true
             Self.log.error("quota failed: \(String(describing: type(of: error)), privacy: .public)")
         }
-        quotaChanged()
+        // 只更新畫面，不能再叫一次對帳：連不到的時候會變成一直送，停不下來
+        showQuota()
     }
 
     /// 拒收清單裡還沒跟 Apple 說收到的，找出來結掉
@@ -274,10 +269,15 @@ final class Purchases: ObservableObject {
         }
     }
 
-    /// 題數變了（查到的、問古書順便回的）：讓畫面重畫。
-    /// 伺服器帳上有手機還沒對過的題包，就再查一次，把那幾筆跟 Apple 說收到；
-    /// 問古書順便回的題數裡有新拒收的題包，也去結掉
+    /// 問古書回來之後叫：讓畫面重畫。
+    /// 伺服器帳上有手機還沒對過的題包，就再查一次，把那幾筆跟 Apple 說收到
     func quotaChanged() {
+        showQuota()
+        if let now = quota, !Set(now.packs).isSubset(of: PackAcks.ids) { kickSync() }
+    }
+
+    /// 題數變了，讓畫面重畫。有新拒收的題包也去結掉
+    private func showQuota() {
         quota = QuotaStore.value
         if packs != PackLedger.count { packs = PackLedger.count }
         let rejected = PackRejects.ids
@@ -285,7 +285,6 @@ final class Purchases: ObservableObject {
             sweptRejects = rejected
             Task { await finishRejected() }
         }
-        if let now = quota, !Set(now.packs).isSubset(of: PackAcks.ids) { kickSync() }
     }
 
     /// 重新問一次買了沒
@@ -313,9 +312,9 @@ final class Purchases: ObservableObject {
         if settle(owned) { kickSync() }
     }
 
-    /// 回傳擁有狀態有沒有變
+    /// 回傳擁有狀態有沒有變。測試也會直接叫
     @discardableResult
-    private func settle(_ owned: Bool) -> Bool {
+    func settle(_ owned: Bool) -> Bool {
         // 先記下來再通知畫面：畫面重畫時會去讀 Paywall.purchased
         defaults.set(owned, forKey: Storage.Keys.fullVersion)
         let changed = full != owned
@@ -323,6 +322,8 @@ final class Purchases: ObservableObject {
             // 伺服器上次回的題數是照舊的擁有狀態算的，不能再用：先照手機上記的算，等伺服器重新回
             QuotaStore.set(nil)
             Paywall.denied = false
+            // 新買的 10 題從頭算，不能扣到以前問過的
+            if owned { QuestionCount.set(0) }
             quota = nil
             full = owned
         }
@@ -538,6 +539,42 @@ final class Purchases: ObservableObject {
         }
         if case .purchaseNotAllowed? = error as? Product.PurchaseError { return .blocked }
         return .fail
+    }
+}
+
+extension Purchases.Deals {
+    static let storeKit = Purchases.Deals(full: { await latestFull() }, packs: { await listPacks() })
+
+    /// 完整版那一筆。退款過的也照送，伺服器自己會看
+    private static func latestFull() async -> Full? {
+        guard let latest = await StoreKit.Transaction.latest(for: Paywall.fullReportProductID),
+            case .verified(let deal) = latest
+        else { return nil }
+        return Full(id: String(deal.id), jws: latest.jwsRepresentation)
+    }
+
+    /// 手上找得到的題包交易：還沒說收到的，加上買過的紀錄
+    /// （iOS 18 以後、Info.plist 有 SKIncludeConsumableInAppPurchaseHistory 才列得出已經說收到的；iOS 17 列不出來也沒關係）。
+    /// 同一筆只留一個
+    private static func listPacks() async -> [Pack] {
+        var seen = Set<String>()
+        var found: [Pack] = []
+        for await result in StoreKit.Transaction.unfinished {
+            guard let one = pack(result, open: true) else { continue }
+            if seen.insert(one.pack.id).inserted { found.append(one) }
+        }
+        for await result in StoreKit.Transaction.all {
+            guard let one = pack(result, open: false) else { continue }
+            if seen.insert(one.pack.id).inserted { found.append(one) }
+        }
+        return found
+    }
+
+    private static func pack(_ result: VerificationResult<StoreKit.Transaction>, open: Bool) -> Pack? {
+        guard case .verified(let deal) = result, deal.productID == Paywall.packProductID else { return nil }
+        let held = PackSync.Held(
+            id: String(deal.id), jws: result.jwsRepresentation, revoked: deal.revocationDate != nil, open: open)
+        return Pack(pack: held, finish: { await deal.finish() })
     }
 }
 

@@ -125,9 +125,18 @@ final class AskChat: ObservableObject {
         entries.firstIndex { $0.id == id }
     }
 
+    /// 手機上算出來沒題數，要不要先擋下來。這兩種不擋，交給伺服器決定：
+    /// - 送過的那一則（有編號）重試：題數可能就是它扣掉的，伺服器 24 小時內會重答，不會再扣
+    /// - 還有題包沒記到帳上：送之前會先對帳，對完就有題數
+    func blocked(_ id: UUID? = nil) -> Bool {
+        guard let left = Paywall.questionsLeft, left <= 0 else { return false }
+        if let id, let i = index(id), entries[i].request != nil { return false }
+        return !Paywall.hasLoosePacks
+    }
+
     private func run(_ id: UUID) {
         guard let i = index(id) else { return }
-        if let left = Paywall.questionsLeft, left <= 0 {
+        if blocked(id) {
             entries[i].error = Paywall.outOfQuestions
             save()
             return
@@ -137,7 +146,14 @@ final class AskChat: ObservableObject {
         let pack = Pack.build(report, profile: profile, locked: report.hasLocks)
         entries[i].pack = pack
         // 這一題的編號存在對話裡：斷線、按停止、關掉 app 再重試都是同一個，不會多扣一題
-        let ticket = AskTicket(entries[i].request ?? AskTicket.fresh())
+        let storage = storage
+        let ticket = AskTicket(entries[i].request ?? AskTicket.fresh()) { [weak self] request in
+            if let self {
+                self.keep(request, for: id)
+            } else {
+                AskChat.keep(request, for: id, in: storage)
+            }
+        }
         entries[i].request = ticket.id
         save()
         let question = entries[i].q
@@ -157,16 +173,25 @@ final class AskChat: ObservableObject {
                 if !cancelled, case .refused(_, let code, let quota)? = error as? AskError {
                     self?.refused(code: code, quota: quota)
                 }
-                self?.keep(ticket.id, for: id)
                 self?.finish(id, error: cancelled ? Self.stopped : error.localizedDescription)
             }
         }
     }
 
-    /// 伺服器說舊的編號不能再用時會換一個，存回去給下次重試用
+    /// 伺服器說舊的編號不能再用時會換一個。送出去之前就要存進檔案，之後關掉 app 再重試才是同一個
     private func keep(_ request: String, for id: UUID) {
         guard let i = index(id), entries[i].request != request else { return }
         entries[i].request = request
+        save()
+    }
+
+    /// 同一件事，對話那個物件已經收掉的時候直接改檔案
+    static func keep(_ request: String, for id: UUID, in storage: Storage) {
+        guard var log = storage.load(ChatLog.self, from: .chat),
+            let i = log.entries.firstIndex(where: { $0.id == id })
+        else { return }
+        log.entries[i].request = request
+        storage.save(log, to: .chat)
     }
 
     /// 伺服器不給問。題數用完：記成 0，畫面會出現「再買 10 題」那張卡；

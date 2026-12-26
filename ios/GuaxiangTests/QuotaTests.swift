@@ -27,6 +27,8 @@ final class RelayStub: URLProtocol {
     static var calls: [Call] = []
     /// 註冊那兩步也算在內的路徑，照送的順序
     static var paths: [String] = []
+    /// 每收到一筆就叫一次，在回覆之前
+    static var onSend: (@Sendable ([String: Any]) -> Void)?
 
     static func reset(status: Int = 200, body: String = "{}", script: [Answer] = []) {
         replyStatus = status
@@ -35,6 +37,7 @@ final class RelayStub: URLProtocol {
         sent = []
         calls = []
         paths = []
+        onSend = nil
     }
 
     static func session() -> URLSession {
@@ -72,6 +75,7 @@ final class RelayStub: URLProtocol {
             let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
         {
             sent.append(json)
+            onSend?(json)
             let headers = (request.allHTTPHeaderFields ?? [:]).map { ($0.key.lowercased(), $0.value) }
             calls.append(Call(path: path, headers: Dictionary(headers) { $1 }, bytes: data))
         }
@@ -122,6 +126,7 @@ final class QuotaTests: XCTestCase {
         PackLedger.set([])
         PackAcks.set([])
         PackRejects.set([])
+        PackSilent.reset()
         QuestionCount.set(0)
         Paywall.denied = false
         UserDefaults().removePersistentDomain(forName: Self.suite)
@@ -135,6 +140,7 @@ final class QuotaTests: XCTestCase {
         PackAcks.set(savedAcks)
         PackRejects.set(savedRejects)
         QuestionCount.set(savedAsked)
+        PackSilent.reset()
         Paywall.denied = false
         UserDefaults.standard.removeObject(forKey: Storage.Keys.paywallTest)
         UserDefaults.standard.removeObject(forKey: Storage.Keys.fullVersion)
@@ -310,15 +316,21 @@ final class QuotaTests: XCTestCase {
     func testRanOutShowsPackCard() {
         PackLedger.add("9")
         XCTAssertEqual(Paywall.questionsLeft, 20)
-        // 伺服器看過那一包還是不認：照它說的，沒題數了
+        // 那一包伺服器還沒看過：付過錢的要留著，先算 10 題，不能叫人再買
         Paywall.ranOut(Quota(left: 0, allowance: 10, used: 10, packs: []))
+        XCTAssertEqual(PackLedger.ids, ["9"])
+        XCTAssertEqual(Paywall.questionsLeft, 10)
+        XCTAssertFalse(Paywall.needsPack)
+        // 送過了、伺服器沒說收：題數不算它，出現再買 10 題那張卡，那一包照樣留著
+        PackSilent.add(["9"])
         XCTAssertEqual(Paywall.questionsLeft, 0)
         XCTAssertTrue(Paywall.needsPack)
         XCTAssertFalse(Paywall.needsFull)
         XCTAssertEqual(QuestionCount.value, 10)
-        XCTAssertTrue(PackLedger.ids.isEmpty)
+        XCTAssertEqual(PackLedger.ids, ["9"])
 
         // 沒附題數也要出得來那張卡
+        PackLedger.set([])
         QuotaStore.set(nil)
         QuestionCount.set(4)
         XCTAssertEqual(Paywall.questionsLeft, 6)
@@ -526,8 +538,8 @@ final class QuotaTests: XCTestCase {
         XCTAssertNil(RelayStub.calls.last?.headers["x-app-key"])
     }
 
-    /// 自己貼的金鑰：伺服器用不了才走，格式照舊直接問 Anthropic；伺服器能用就不碰它
-    func testOwnKeyIsLast() async throws {
+    /// 順序：電腦、自己貼的金鑰、伺服器。貼了就用它，格式照舊直接問 Anthropic，伺服器能用也不碰
+    func testOwnKeyBeatsServer() async throws {
         try XCTSkipIf(ClaudeBridge.current != nil, "這台機器有連電腦，不會走到這裡")
         let saved = Keychain.get(Storage.Keys.devAPIKey)
         defer {
@@ -537,16 +549,33 @@ final class QuotaTests: XCTestCase {
         try XCTSkipUnless(AskClient.devKey == "test-key", "這台機器存不了鑰匙圈，或沒開開發工具")
 
         RelayStub.reset(body: #"{"content":[{"type":"text","text":"{\"kind\":\"answer\",\"answer\":\"好［E1］\"}"}]}"#)
-        let own = try await (try client(ready: false)).answer(
-            pack: evidence, profile: Profile(), question: "問", history: [])
+        let own = try await (try client()).answer(pack: evidence, profile: Profile(), question: "問", history: [])
         XCTAssertEqual(own.reply, AskReply(kind: .answer, answer: "好［E1］"))
         XCTAssertNil(own.quota)
         XCTAssertEqual(RelayStub.paths, ["/v1/messages"])
         XCTAssertEqual(try XCTUnwrap(RelayStub.sent.last).keys.sorted(), ["max_tokens", "messages", "model", "system"])
 
+        // 刪掉金鑰才輪到伺服器
+        Keychain.delete(Storage.Keys.devAPIKey)
         RelayStub.reset(body: #"{"ok":true,"kind":"answer","answer":"好［E1］"}"#)
         _ = try await (try client()).answer(pack: evidence, profile: Profile(), question: "問", history: [])
         XCTAssertEqual(RelayStub.calls.map(\.path), ["/v1/ask"])
+    }
+
+    /// 收費沒打開：伺服器一定說沒買，畫面上又沒地方買，所以當作還沒開通，不送
+    func testServerNeedsPaywallOn() async throws {
+        try XCTSkipIf(ClaudeBridge.current != nil || AskClient.devKey != nil, "這台機器有連電腦或貼了金鑰")
+        let asking = try client()
+        XCTAssertTrue(asking.isReady)
+        lock(false, bought: true)
+        XCTAssertFalse(asking.isReady)
+        do {
+            _ = try await asking.answer(pack: evidence, profile: Profile(), question: "問", history: [])
+            XCTFail("不該送出去")
+        } catch {
+            guard case .notReady? = error as? AskError else { return XCTFail("\(error)") }
+        }
+        XCTAssertTrue(RelayStub.paths.isEmpty)
     }
 
     /// 模擬器做不了 App Attest：就是還沒開通，不會去連
@@ -624,7 +653,7 @@ final class QuotaTests: XCTestCase {
     /// 整條路走一次：伺服器說題數用完、沒附題數，題數記成 0、那一則顯示伺服器的字、畫面會出現買題包那張卡
     @MainActor
     func testUsedUpInChat() async throws {
-        try XCTSkipIf(ClaudeBridge.current != nil, "這台機器有連電腦，問古書不會走伺服器")
+        try XCTSkipIf(ClaudeBridge.current != nil || AskClient.devKey != nil, "這台機器有連電腦或貼了金鑰，問古書不會走伺服器")
         let message = "題數用完了。再買 10 題可以繼續問。"
         RelayStub.reset(status: 402, body: #"{"ok":false,"error":"quota","message":"\#(message)"}"#)
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -645,7 +674,7 @@ final class QuotaTests: XCTestCase {
     /// 伺服器說沒買（或退款了）：手機以為買了也照沒買處理，出現看完整版那張卡
     @MainActor
     func testNeedsPurchaseInChat() async throws {
-        try XCTSkipIf(ClaudeBridge.current != nil, "這台機器有連電腦，問古書不會走伺服器")
+        try XCTSkipIf(ClaudeBridge.current != nil || AskClient.devKey != nil, "這台機器有連電腦或貼了金鑰，問古書不會走伺服器")
         let message = "買完整版才能問古書，含 10 題。"
         RelayStub.reset(status: 402, body: #"{"ok":false,"error":"needs_purchase","message":"\#(message)"}"#)
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -667,7 +696,7 @@ final class QuotaTests: XCTestCase {
     /// 同一則重試沿用編號，關掉再打開也一樣；伺服器說不能用了才換，換過的存回去
     @MainActor
     func testRetryKeepsRequestID() async throws {
-        try XCTSkipIf(ClaudeBridge.current != nil, "這台機器有連電腦，問古書不會走伺服器")
+        try XCTSkipIf(ClaudeBridge.current != nil || AskClient.devKey != nil, "這台機器有連電腦或貼了金鑰，問古書不會走伺服器")
         RelayStub.reset(status: 502, body: #"{"ok":false,"error":"bad_output","message":"這次的回答格式不對，請再試一次。"}"#)
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }

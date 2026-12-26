@@ -91,13 +91,17 @@ struct AskRetry {
 }
 
 /// 一題的編號（request_id）。同一題重試沿用，伺服器才不會扣兩次；伺服器說不能再用了才換。
-/// 換過的那個要存回對話，所以送的人和對話拿同一個物件
+/// 換過的那個要先存進對話的檔案（onRenew）才能送：只留在記憶體的話，送到一半關掉 app，重試會用舊的編號再扣一題
 final class AskTicket: @unchecked Sendable {
+    typealias Saver = @MainActor @Sendable (String) -> Void
+
     private let lock = NSLock()
     private var value: String
+    private let onRenew: Saver?
 
-    init(_ id: String = AskTicket.fresh()) {
+    init(_ id: String = AskTicket.fresh(), onRenew: Saver? = nil) {
         value = id
+        self.onRenew = onRenew
     }
 
     var id: String {
@@ -106,10 +110,17 @@ final class AskTicket: @unchecked Sendable {
         return value
     }
 
-    func renew() {
+    /// 換一個編號，存好了才回來
+    func renew() async {
+        let id = change()
+        await onRenew?(id)
+    }
+
+    private func change() -> String {
         lock.lock()
         defer { lock.unlock() }
         value = Self.fresh()
+        return value
     }
 
     static func fresh() -> String { UUID().uuidString.lowercased() }
