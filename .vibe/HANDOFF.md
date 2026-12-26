@@ -12,7 +12,10 @@
 - 那台的規則是舊的：免費 5 題、買斷加 10 題、不收題包、不收網頁。要改成免費 0 題、收題包 `questions10`
 - app 端現在照 `worker/` 的格式寫，要改接那台得加 App Attest、換欄位。說明在 `E:/app-servers/apps/guaxiang-ask/README.md` 和 `docs/手機要接的.md` 的「瓜相」
 - **12/26 多米選「接已上線那台」**。進行中：
-  - 伺服器：`E:/app-servers-wt-guaxiang`，分支 `work/guaxiang-packs`（從 app-servers 的 main 開）。2b7b079 拿掉免費 5 題、加題包（`/v1/left` 收 `pack_jws`，回 `quota`）。子代理在改測試和文件。沒推、沒部署，**部署前要再問多米一次**
+  - 伺服器：**12/26 多米點頭，已部署**，版本 36c69adb-9d3f-4da7-bbce-761a20859225（e138129）。要退回舊版：94fd8389-abf4-462d-919b-82afe3642d7b。health、challenge 200，沒簽名的 401。沒有真手機問過
+  - 伺服器程式在 `E:/app-servers-wt-guaxiang`，分支 `work/guaxiang-packs`，已推 GitHub（私人 repo），沒併回 main。main 本機比 GitHub 新，是別的對話的，沒動。從 main 部署瓜相會退回舊規則，要先併
+  - 規則：沒買不能問、完整版 10 題、題包 10 題；一人一天 1.5 美元、全站一天 3、一個月 30。98 條測試過，獨立審查過
+  - 開賣前：App Store Connect 填退款通知網址 `https://guaxiang-ask.domyweb.org/v1/apple/notifications`（第 2 版）、調高 `DAILY_USD`
   - app：這個工作區。子代理在改連線（App Attest、新網址、一次最多送 2 包題包）、刪 `worker/`、補隱私說明。改完推上去看 iOS CI，再派獨立審查
 - 內購項目 12/26 多米說建好了。TestFlight 0.2.0 (43) 是 run 51872273124（tag tf-8）
 - `E:/app-servers` 主目錄停在別的對話的分支 `work/radish-plan-1225`，要改就另開 worktree
