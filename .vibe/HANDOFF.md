@@ -11,7 +11,10 @@
 - 這個 repo 的 `worker/` 取了同一個名字，`wrangler deploy` 會蓋掉它
 - 那台的規則是舊的：免費 5 題、買斷加 10 題、不收題包、不收網頁。要改成免費 0 題、收題包 `questions10`
 - app 端現在照 `worker/` 的格式寫，要改接那台得加 App Attest、換欄位。說明在 `E:/app-servers/apps/guaxiang-ask/README.md` 和 `docs/手機要接的.md` 的「瓜相」
-- 在等多米選用哪一台。內購項目 12/26 多米說建好了。TestFlight 0.2.0 (43) 是 run 51872273124（tag tf-8）
+- **12/26 多米選「接已上線那台」**。進行中：
+  - 伺服器：`E:/app-servers-wt-guaxiang`，分支 `work/guaxiang-packs`（從 app-servers 的 main 開）。2b7b079 拿掉免費 5 題、加題包（`/v1/left` 收 `pack_jws`，回 `quota`）。子代理在改測試和文件。沒推、沒部署，**部署前要再問多米一次**
+  - app：這個工作區。子代理在改連線（App Attest、新網址、一次最多送 2 包題包）、刪 `worker/`、補隱私說明。改完推上去看 iOS CI，再派獨立審查
+- 內購項目 12/26 多米說建好了。TestFlight 0.2.0 (43) 是 run 51872273124（tag tf-8）
 - `E:/app-servers` 主目錄停在別的對話的分支 `work/radish-plan-1225`，要改就另開 worktree
 
 ## ✅ 現在的狀態
